@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flame test lab</title>
+<meta name="claude:search" content="A one-screen, one-handed flame test lab for chemistry homework. One big button walks through the real steps: light the Bunsen burner, dip the wire loop in a metal salt, hold it in the flame, then record the flame color and bright line spectrum. Compare each ion with a mystery red firework, watch an electron jump in the atom, or recolor a real flame with the phone camera. The slide-up worksheet follows the paper: hypothesis, two tables, analysis and questions with hints.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161c25;--raise:#1f2733;--line:#2a3340;--ink:#eef2f6;--dim:#9aa6b4;--acc:#ff5a36;--ok:#3ccf7a;--warn:#ffb020}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:#05070a;color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{line-height:1.1;margin:0}
+button,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--raise);padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--warn);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow:hidden}
+header{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px}
+header h1{font-size:18px;font-weight:800;flex:1;white-space:nowrap}
+#dots{display:flex;gap:5px;align-items:center;min-height:44px;padding:0 6px;background:none;border:0}
+#dots i{width:10px;height:10px;border-radius:50%;background:#2a3340;display:block}
+#dots b{font-size:13px;font-weight:500;color:var(--dim);margin-inline-start:4px}
+#snd{width:44px;padding:0;background:none;border:0;font-size:18px}
+</style>
+<div id="app">
+<header>
+  <h1>Flame test lab</h1>
+  <button id="dots" type="button" aria-label="Progress, open worksheet"></button>
+  <button id="snd" type="button" aria-label="Sound on or off">🔊</button>
+</header>
+
+<style>
+.stage{flex:1;position:relative;margin:0 10px;border-radius:18px;overflow:hidden;background:#07090d;touch-action:pan-y;min-height:150px}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cap{position:absolute;top:8px;left:8px;right:8px;font-size:14px;line-height:1.3;background:rgba(13,17,23,.8);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+#cap:empty{display:none}
+#cap b{color:var(--warn);font-weight:500}
+.seg{position:absolute;left:8px;bottom:8px;display:flex;background:rgba(13,17,23,.85);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{min-height:38px;border:0;background:none;font-size:14px;padding:0 12px;border-radius:9px;color:var(--dim)}
+.seg button.on{background:var(--raise);color:var(--ink)}
+#swipe{position:absolute;right:10px;bottom:14px;font-size:12px;color:var(--dim)}
+.camui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+.camui p{margin:0;color:var(--dim);font-size:14px;max-width:30ch}
+.camui .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+label.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--raise);border:1px solid var(--line);cursor:pointer}
+label.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.go,label.btn.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+#camTools{position:absolute;bottom:60px;right:8px;display:flex;gap:6px}
+#camTools button,#camTools label{min-height:38px;font-size:13px;padding:0 10px;background:rgba(13,17,23,.85)}
+#match{position:absolute;left:8px;right:8px;bottom:106px;font-size:13px;background:rgba(13,17,23,.85);border-radius:10px;padding:6px 10px;border:1px solid var(--line)}
+</style>
+<div class="stage" id="stage">
+  <canvas id="cv" aria-label="Lab bench"></canvas>
+  <div id="cap" aria-live="polite"></div>
+  <div class="camui" id="camStart" hidden>
+    <p>Use the back camera on a real flame, like a candle with an adult nearby, or on the teacher's video. Then add a chemical and watch the flame change color.</p>
+    <div class="row">
+      <button type="button" class="go" id="camLive">Live camera</button>
+      <label class="btn" id="clipBtn">Record a clip<input type="file" id="camVid" accept="video/*" capture="environment"></label>
+      <label class="btn">Photo<input type="file" id="camIn" accept="image/*" capture="environment"></label>
+    </div>
+    <p id="camMsg" aria-live="polite"></p>
+  </div>
+  <div id="camTools" hidden>
+    <button type="button" id="camStop">Stop</button>
+    <label class="btn">New clip<input type="file" id="camVid2" accept="video/*" capture="environment"></label>
+    <label class="btn">New photo<input type="file" id="camIn2" accept="image/*" capture="environment"></label>
+  </div>
+  <div id="match" hidden></div>
+  <div class="seg" role="tablist" aria-label="View">
+    <button type="button" data-m="burner" class="on">Burner</button>
+    <button type="button" data-m="camera">Camera</button>
+    <button type="button" data-m="atom">Atom</button>
+  </div>
+  <div id="swipe">swipe ⟷</div>
+</div>
+
+<style>
+.spec{margin:8px 10px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px 6px}
+.sl{font-size:12px;color:var(--dim);display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:20px}
+.sl b{color:var(--ink);font-weight:500;font-size:13px}
+canvas.sp{width:100%;height:40px;display:block;border-radius:6px;background:#000;touch-action:none}
+canvas.sp.sm{height:26px}
+#scale{width:100%;height:22px;display:block}
+#listen{min-height:30px;font-size:12px;padding:0 8px;border-radius:8px}
+</style>
+<div class="spec">
+  <div class="sl"><b id="specName">Spectroscope</b><span id="readout">tap a line</span></div>
+  <canvas class="sp" id="sp1"></canvas>
+  <canvas id="scale"></canvas>
+  <div class="sl"><span>Mystery red firework</span><button id="listen" type="button">♪ Listen</button></div>
+  <canvas class="sp sm" id="sp2"></canvas>
+</div>
+
+<style>
+.dock{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.chips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:2px;position:relative}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;scroll-snap-align:center;font-size:14px;padding:0 11px;display:flex;align-items:center;gap:6px}
+.chips .dot{width:11px;height:11px;border-radius:50%;flex:none}
+.chips button.sel{border-color:var(--warn);background:#2a2414}
+.chips .ck{color:var(--ok);font-weight:700}
+.main{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;margin-top:8px}
+.main button{min-height:60px;font-size:22px}
+#go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+#go small{font-weight:400;font-size:13px;opacity:.9}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.tabs button{position:relative;font-size:15px}
+.tabs button.ping::after{content:'';position:absolute;top:8px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--warn);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.5);opacity:.5}}
+</style>
+<div class="dock">
+  <div class="chips" id="chips" role="tablist" aria-label="Chemical"></div>
+  <div class="main">
+    <button type="button" id="prev" aria-label="Previous chemical">‹</button>
+    <button type="button" id="go"><span id="goT">Light the burner</span><small id="goS">start here</small></button>
+    <button type="button" id="next" aria-label="Next chemical">›</button>
+  </div>
+  <div class="tabs">
+    <button type="button" data-s="obs" id="tObs">Record</button>
+    <button type="button" data-s="ws" id="tWs">Worksheet</button>
+  </div>
+</div>
+
+<style>
+#scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+#scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-radius:20px 20px 0 0;border-top:1px solid var(--line);max-height:84dvh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s ease}
+.sheet.half{max-height:71dvh}
+.sheet.on{transform:none}
+.grab{padding:8px 0 4px;display:flex;justify-content:center;touch-action:none;cursor:grab}
+.grab i{width:44px;height:5px;border-radius:3px;background:#3a4452}
+.body{overflow-y:auto;padding:4px 16px 12px;overscroll-behavior:contain;position:relative}
+.foot{padding:8px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.foot button{width:100%;min-height:50px;font-weight:700}
+.sheet h2{font-size:20px;margin:2px 0 4px}
+.sheet h3{font-size:16px;margin:16px 0 8px;line-height:1.25}
+.muted{color:var(--dim)}
+.lbl{font-size:14px;color:var(--dim);margin:10px 0 6px;display:flex;justify-content:space-between;gap:8px}
+.lbl b{color:var(--ink);font-weight:500}
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sw button{min-height:44px;border-width:2px;font-size:13px;line-height:1.1;padding:0 4px;color:#111;font-weight:500}
+.sw button.sel{border-color:#fff;box-shadow:0 0 0 3px var(--warn)}
+#sp3{height:52px}
+.opts{display:grid;gap:6px;margin-top:6px}
+.opts button{text-align:start;padding:9px 12px;height:auto;font-size:15px}
+.opts button.right{border-color:var(--ok);background:#143322}
+.opts button.wrong{border-color:#b33;background:#331616}
+.fb{margin-top:6px;font-size:15px;min-height:1.2em}
+.prog{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:8px -16px 0;padding:6px 16px;position:sticky;top:-4px;background:var(--panel);z-index:1}
+.prog::-webkit-scrollbar{display:none}
+.prog button{flex:none;font-size:13px;padding:0 12px;border-radius:22px}
+.prog button.ok{border-color:var(--ok);color:var(--ok)}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:start;vertical-align:middle;font-size:14px}
+th{font-size:12px;color:var(--dim);font-weight:500}
+td input{width:100%;min-height:40px;background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:0 8px}
+td canvas{width:100%;height:44px;display:block;border-radius:4px;background:#000}
+textarea{width:100%;min-height:90px;background:#0d1117;border:1px solid var(--line);border-radius:10px;padding:10px;display:block}
+.note{font-size:13px;color:var(--dim);margin-top:6px}
+.hb{margin-top:6px;width:100%}
+.hint{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:15px}
+</style>
+<div id="scrim"></div>
+
+<section class="sheet half" id="sh-obs" aria-label="Record">
+  <div class="grab"><i></i></div>
+  <div class="body" id="obsBody"></div>
+  <div class="foot"><button type="button" id="obsGo">Back to the flame</button></div>
+</section>
+
+<section class="sheet" id="sh-ws" aria-label="Worksheet">
+  <div class="grab"><i></i></div>
+  <div class="body" id="wsBody">
+    <h2>Worksheet</h2>
+    <div class="muted" style="font-size:14px">In the same order as your paper. Saved on this phone.</div>
+    <div class="prog" id="prog"></div>
+    <h3 id="s-hyp">Hypothesis (If… then… because…)</h3>
+    <textarea id="hyp" placeholder="If… then… because…"></textarea>
+    <button type="button" class="hb" data-h="hyp">Give me a hint</button><div id="h_hyp"></div>
+    <h3 id="s-t1">Table 1: Flame test</h3>
+    <table><thead><tr><th>Metal ion</th><th>Flame color</th></tr></thead><tbody id="t1"></tbody></table>
+    <h3 id="s-t2">Table 2: Bright line spectra</h3>
+    <div class="note" style="margin:0 0 6px">Draw each line on your paper at the same spot on the scale.</div>
+    <table><thead><tr><th style="width:38%">Metal ion</th><th>Lines (nm)</th></tr></thead><tbody id="t2"></tbody></table>
+    <div class="note">Your worksheet lists strontium as Sr+. In salts it's usually Sr²⁺, the same element either way.</div>
+    <h3 id="s-an">Analysis: which metal ion is responsible for the red firework?</h3>
+    <div class="opts" id="mopts" style="grid-template-columns:1fr 1fr 1fr"></div>
+    <div class="fb" id="mfb"></div>
+    <textarea id="just" placeholder="Justify your answer using Table 1 and Table 2"></textarea>
+    <button type="button" class="hb" data-h="just">Give me a hint</button><div id="h_just"></div>
+    <div id="wqs"></div>
+  </div>
+  <div class="foot" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" id="copy">Copy worksheet</button><button type="button" class="close">Done</button></div>
+</section>
+</div>
+
+<script>
+{
+const IONS=[
+ {id:'li',short:'Lithium',name:'Lithium (Li⁺)',flame:'#e8123c',glow:'#ff3355',salt:'#f1f1ec',lines:[[670.8,1],[610.4,.35],[460.3,.2],[413.3,.1]],
+  q:{t:'Which of lithium\'s lines is the brightest?',o:['About 460 nm (blue)','About 610 nm (orange)','About 671 nm (red)'],a:2,y:'Yes! That strong 671 nm red line is why the flame looks red.',n:'Which line glows strongest on the strip? Tap it to read its wavelength.'}},
+ {id:'cu1',short:'Copper I',name:'Copper (Cu⁺)',flame:'#22b8cf',glow:'#55d6e6',salt:'#dfe9d9',lines:[[427.5,.45],[435.5,.6],[443.4,.5],[451.5,.5],[488.9,.35],[510.6,.8],[515.3,.7],[521.8,.9]],
+  q:{t:'Copper(I) has lines in the blue AND the green. What color do those mix into?',o:['Red','Blue-green','Yellow'],a:1,y:'Right. Your eye blends the blue and green lines into one blue-green.',n:'Look where the lines sit on the color scale, then mix those two colors in your head.'}},
+ {id:'cu2',short:'Cupric',name:'Cupric (Cu²⁺)',flame:'#35d04a',glow:'#6ff07d',salt:'#3fb7a5',lines:[[465.1,.3],[510.6,1],[515.3,.85],[521.8,1],[529.3,.5],[578.2,.6]],
+  q:{t:'Compare with Copper I. Is the pattern of lines exactly the same?',o:['Yes, identical','No. Cu²⁺ has fewer blue lines, so it looks greener'],a:1,y:'Good eye. Swipe back and forth between the two coppers to see it.',n:'Swipe to Copper I and look at the blue side (420 to 490 nm).'}},
+ {id:'k',short:'Potassium',name:'Potassium (K⁺)',flame:'#b07ce8',glow:'#cfa6ff',salt:'#f1f1ec',lines:[[404.4,.7],[404.7,.6],[580.2,.08],[583.2,.08],[691.1,.15],[693.9,.15],[766.5,1],[769.9,.9]],
+  q:{t:'Potassium\'s strongest lines are near 766 nm. Why does the flame look lilac?',o:['766 nm is past 700 nm, so our eyes barely see it. The violet 404 nm line shows instead','766 nm is a purple color'],a:0,y:'Exactly. Visible light runs from about 400 to 700 nm.',n:'What range of wavelengths is visible light? It\'s in your worksheet\'s Background.'}},
+ {id:'na',short:'Sodium',name:'Sodium (Na⁺)',flame:'#ffa318',glow:'#ffc04d',salt:'#f6f6f2',lines:[[589.0,1],[589.6,.95],[568.8,.08],[498.3,.05]],
+  q:{t:'Sodium puts almost all its light in one spot. What color is light at 589 nm?',o:['Green','Yellow-orange','Violet'],a:1,y:'Yes. Remember this one for the street-light question.',n:'Find 589 on the scale and look at the color under it.'}},
+ {id:'sr',short:'Strontium',name:'Strontium (Sr²⁺)',flame:'#ff2b1c',glow:'#ff5a40',salt:'#eeeee8',lines:[[407.8,.35],[421.6,.3],[460.7,.8],[483.2,.2],[496.2,.25],[548.1,.15],[606.0,.6],[640.8,.7],[650.4,.8],[655.0,.6],[659.5,.9],[662.0,.7],[687.8,.5]],
+  q:{t:'How many lines can you count in the red part (620 to 700 nm)?',o:['Just 1','About 2','Around 6'],a:2,y:'Right, a whole cluster of red lines, plus a bright blue one near 461 nm.',n:'Count again between 620 and 700 on the scale.'}},
+];
+const FW={id:'fw',short:'Firework',name:'Unknown (red firework)',dish:'Firework powder',flame:'#ff2b1c',glow:'#ff5a40',salt:'#5b5f66',lines:IONS[5].lines,
+  q:{t:'The firework is red. Which ions also made a red flame?',o:['Sodium and potassium','Lithium and strontium','Both coppers'],a:1,y:'Yes, two red flames! Color alone can\'t decide it. That\'s why you need the spectroscope.',n:'Check the colors in Table 1.'}};
+const ALL=[...IONS,FW];ALL.forEach(x=>x.dish=x.dish||x.short+' salt');
+const PICKS=[['red','#e8123c'],['orange','#ff7a1a'],['yellow-orange','#ffa318'],['yellow','#ffe14d'],['green','#35d04a'],['blue-green','#22b8cf'],['blue','#3d7bff'],['lilac','#b07ce8']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MIN=380,MAX=780;
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+
+let st={hyp:'',just:'',colors:{},seen:{},hints:{},ans:{},mute:false};
+try{const s=JSON.parse(localStorage.getItem('flamelab1')||'null');if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('flamelab1',JSON.stringify(st))}catch(e){}};
+const has=k=>!!(st[k]||'').trim();
+
+/* ---------- sound ---------- */
+let AC=null,burn=null,nb=null;
+function ac(){if(st.mute)return null;try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function noise(a){if(nb)return nb;nb=a.createBuffer(1,a.sampleRate*2,a.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return nb}
+function startBurn(){const a=ac();if(!a||burn)return;const src=a.createBufferSource();src.buffer=noise(a);src.loop=true;
+ const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=420;const g=a.createGain();g.gain.setValueAtTime(0,a.currentTime);g.gain.linearRampToValueAtTime(.14,a.currentTime+.5);
+ src.connect(f).connect(g).connect(a.destination);src.start();
+ const w=a.createBufferSource();w.buffer=noise(a);const wf=a.createBiquadFilter();wf.type='bandpass';wf.frequency.setValueAtTime(300,a.currentTime);wf.frequency.exponentialRampToValueAtTime(1800,a.currentTime+.35);
+ const wg=a.createGain();wg.gain.setValueAtTime(.5,a.currentTime);wg.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);w.connect(wf).connect(wg).connect(a.destination);w.start();w.stop(a.currentTime+.7);burn={src,g}}
+function stopBurn(){if(!burn||!AC)return;const b=burn;burn=null;b.g.gain.linearRampToValueAtTime(0,AC.currentTime+.3);setTimeout(()=>{try{b.src.stop()}catch(e){}},400)}
+function hiss(vol,dur,hz){const a=ac();if(!a)return;const s=a.createBufferSource();s.buffer=noise(a);const g=a.createGain(),f=a.createBiquadFilter();f.type='highpass';f.frequency.value=hz;
+ g.gain.setValueAtTime(vol,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);s.connect(f).connect(g).connect(a.destination);s.start(a.currentTime,Math.random());s.stop(a.currentTime+dur+.05)}
+function crackle(){if(burn&&Math.random()<.04)hiss(.1,.04,2000)}
+function tone(freq,t0,dur,vol=.12,type='sine'){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=freq;
+ g.gain.setValueAtTime(0,a.currentTime+t0);g.gain.linearRampToValueAtTime(vol,a.currentTime+t0+.02);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t0+dur);o.connect(g).connect(a.destination);o.start(a.currentTime+t0);o.stop(a.currentTime+t0+dur+.05)}
+const ding=()=>{tone(660,0,.25);tone(990,.12,.4);buzz(20)};
+const bonk=()=>{tone(220,0,.25,.1,'triangle');buzz([30,40,30])};
+const tick=()=>{tone(520,0,.08,.04);buzz(8)};
+const wl2hz=w=>220*Math.pow(2,(780-w)/100);
+function playLines(lines){lines.filter(l=>l[0]<=700).sort((a,b)=>a[0]-b[0]).forEach(([w,i],k)=>tone(wl2hz(w),k*.18,.5,.05+.1*i))}
+function setSnd(){$('snd').textContent=st.mute?'🔇':'🔊'}
+$('snd').addEventListener('click',()=>{st.mute=!st.mute;save();setSnd();if(st.mute)stopBurn();else if(burner)startBurn()});
+
+/* ---------- color ---------- */
+function wl2rgb(w,a=1){let r=0,g=0,b=0;
+ if(w<440){r=-(w-440)/60;b=1}else if(w<490){g=(w-440)/50;b=1}else if(w<510){g=1;b=-(w-510)/20}
+ else if(w<580){r=(w-510)/70;g=1}else if(w<645){r=1;g=-(w-645)/65}else{r=1}
+ const f=w<420?.3+.7*(w-380)/40:w>700?Math.max(.15,.3+.7*(780-w)/80):1;
+ const c=v=>Math.round(255*Math.pow(v*f,.8));return `rgba(${c(r)},${c(g)},${c(b)},${a})`}
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`}
+function rgb2hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+ if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return [h,mx?d/mx:0,mx]}
+const hexHue=h=>{const n=parseInt(h.slice(1),16);return rgb2hsv(n>>16,n>>8&255,n&255)[0]};
+
+/* ---------- spectra ---------- */
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;const W=Math.max(1,Math.round(r.width*d)),H=Math.max(1,Math.round(r.height*d));if(cv.width!==W)cv.width=W;if(cv.height!==H)cv.height=H;const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);return [x,r.width,r.height]}
+function drawSpec(cv,lines,on,o={}){if(!cv||!cv.getBoundingClientRect().width)return;const [x,w,h0]=fit(cv),h=o.scale?h0-13:h0,a=o.a==null?1:o.a;
+ x.clearRect(0,0,w,h0);x.fillStyle='#000';x.fillRect(0,0,w,h);
+ if(!on){x.fillStyle='#667';x.font='12px Rubik';x.textAlign='left';x.fillText(o.empty||'not tested yet',8,h/2+4)}
+ else{x.globalCompositeOperation='lighter';
+  for(const [wl,i] of lines){const px=(wl-MIN)/(MAX-MIN)*w;const g=x.createLinearGradient(px-6,0,px+6,0);
+   g.addColorStop(0,wl2rgb(wl,0));g.addColorStop(.5,wl2rgb(wl,.35*i*a));g.addColorStop(1,wl2rgb(wl,0));x.fillStyle=g;x.fillRect(px-6,0,12,h);
+   x.fillStyle=wl2rgb(wl,Math.min(1,.35+i)*a);x.fillRect(px-1,0,2,h)}
+  x.globalCompositeOperation='source-over'}
+ if(o.mark!=null){const px=(o.mark-MIN)/(MAX-MIN)*w;x.strokeStyle='#ffb020';x.setLineDash([4,3]);x.beginPath();x.moveTo(px,0);x.lineTo(px,h);x.stroke();x.setLineDash([])}
+ if(o.scale){x.fillStyle='#9aa6b4';x.font='10px Rubik';x.textAlign='center';for(let wl=400;wl<=700;wl+=100){const px=(wl-MIN)/(MAX-MIN)*w;x.fillRect(px,h,1,3);x.fillText(wl,px,h0-1)}}}
+function drawScale(){const cv=$('scale');const [x,w]=fit(cv);x.clearRect(0,0,w,30);for(let i=0;i<w;i++){x.fillStyle=wl2rgb(MIN+i/w*(MAX-MIN),.9);x.fillRect(i,0,1,6)}
+ x.fillStyle='#9aa6b4';x.font='11px Rubik';x.textAlign='center';const step=w<420?100:50;
+ for(let wl=400;wl<=750;wl+=step){const px=(wl-MIN)/(MAX-MIN)*w;x.fillRect(px,6,1,4);x.fillText(wl+(wl===700?' nm':''),px,20)}}
+
+let idx=0,cur=ALL[0],lit=false,burner=false,wand='rest',mark=null,mode='burner',specA=1;
+const shown=()=>lit||st.seen[cur.id];
+function renderSpec(){drawSpec($('sp1'),cur.lines,shown(),{mark,a:lit?specA:1,empty:'hold this sample in the flame to see its lines'});drawSpec($('sp2'),FW.lines,true,{mark});drawScale();
+ $('specName').textContent=lit?cur.name:st.seen[cur.id]?cur.name+' · saved':'Spectroscope'}
+function bindRead(cv,src,out,redraw){const f=e=>{const r=cv.getBoundingClientRect(),wl=MIN+(e.clientX-r.left)/r.width*(MAX-MIN);mark=Math.round(wl);let near=null,d=99;
+  for(const [w2] of src()){const dd=Math.abs(w2-wl);if(dd<d){d=dd;near=w2}}
+  let s=near!=null&&d<5?`line at ${near.toFixed(1)} nm`:`${mark} nm, no line`;if(wl>700)s+=', too red to see well';out().textContent=s;redraw()};
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);f(e)});cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse')f(e)})}
+bindRead($('sp1'),()=>shown()?cur.lines:[],()=>$('readout'),renderSpec);
+bindRead($('sp2'),()=>FW.lines,()=>$('readout'),renderSpec);
+$('listen').addEventListener('click',()=>playLines(shown()?cur.lines:FW.lines));
+
+/* ---------- stage: bench ---------- */
+const cv=$('cv');let X,W,H,parts=[],t=0,ph=0,photonWl=600,lp=null,capS=null;
+function setCap(h){if(h===capS)return;capS=h;$('cap').innerHTML=h}
+function drawFlame(){const s=Math.min(1.15,H/330),bench=H-60,cx=W*.58,top=bench-72*s,dx=Math.max(58,W*.2);
+ const tg={rest:[W*.86,Math.max(70,top-60*s)],dish:[dx+2,bench-13*s],flame:[cx,top-40*s]}[wand];
+ if(!lp||RM)lp={x:tg[0],y:tg[1]};else{lp.x+=(tg[0]-lp.x)*.16;lp.y+=(tg[1]-lp.y)*.16}
+ const there=Math.hypot(tg[0]-lp.x,tg[1]-lp.y)<6,hot=lit&&there;
+ X.clearRect(0,0,W,H);
+ if(hot){const g=X.createRadialGradient(cx,top-80*s,10,cx,top-80*s,H*.62);g.addColorStop(0,hexA(cur.glow,.26));g.addColorStop(1,hexA(cur.glow,0));X.fillStyle=g;X.fillRect(0,0,W,H)}
+ X.fillStyle='#10151c';X.fillRect(0,bench,W,H-bench);X.fillStyle='#232c38';X.fillRect(0,bench,W,2);
+ X.fillStyle='#2b3442';X.strokeStyle='#7c8794';X.lineWidth=1.5;X.beginPath();X.ellipse(dx,bench-3*s,30*s,8*s,0,0,7);X.fill();X.stroke();
+ X.fillStyle=cur.salt;X.beginPath();X.ellipse(dx,bench-6*s,17*s,8*s,0,Math.PI,0);X.fill();
+ X.fillStyle='#55606e';X.fillRect(cx-13*s,top,26*s,62*s);X.fillStyle='#3b4450';X.fillRect(cx-40*s,bench-10*s,80*s,10*s);X.fillRect(cx+13*s,bench-34*s,14*s,6*s);X.fillStyle='#6b7684';X.fillRect(cx-17*s,top,34*s,6*s);
+ X.globalCompositeOperation='lighter';
+ if(burner){const fl=RM?1:1+Math.sin(t*.35)*.05+Math.sin(t*.13)*.04;
+  const cone=(y0,w,h,c0,c1)=>{const g=X.createLinearGradient(0,y0,0,y0-h);g.addColorStop(0,c0);g.addColorStop(1,c1);X.fillStyle=g;X.beginPath();X.moveTo(cx-w,y0);X.quadraticCurveTo(cx-w*1.5,y0-h*.45,cx,y0-h);X.quadraticCurveTo(cx+w*1.5,y0-h*.45,cx+w,y0);X.fill()};
+  cone(top,14*s,125*s*fl,'rgba(60,110,255,.45)','rgba(60,110,255,0)');cone(top,9*s,58*s*fl,'rgba(150,205,255,.9)','rgba(90,150,255,0)');
+  if(hot){cone(top-22*s,16*s,140*s*fl,hexA(cur.flame,.55),hexA(cur.flame,0));
+   if(!RM)for(let i=0;i<4;i++)parts.push({x:lp.x+(Math.random()-.5)*16*s,y:lp.y+4*s,vx:(Math.random()-.5)*.5,vy:(-1.3-Math.random()*1.6)*s,l:0,m:45+Math.random()*30,r:(7+Math.random()*9)*s,c:cur.flame})}
+  crackle()}
+ parts=parts.filter(p=>p.l<p.m);for(const p of parts){p.l++;p.x+=p.vx+Math.sin((p.l+t)*.12)*.4;p.y+=p.vy;const k=1-p.l/p.m;X.fillStyle=hexA(p.c,.085*k);X.beginPath();X.arc(p.x,p.y,p.r*(.5+k*.7),0,7);X.fill()}
+ X.globalCompositeOperation='source-over';
+ const ex=lp.x+62*s,ey=lp.y-90*s;X.lineCap='round';X.strokeStyle=hot?'#ffc08a':'#c9ced6';X.lineWidth=2;X.beginPath();X.moveTo(lp.x+5*s,lp.y-6*s);X.lineTo(ex,ey);X.stroke();X.beginPath();X.arc(lp.x,lp.y,7*s,0,7);X.stroke();
+ X.strokeStyle='#9a6a3a';X.lineWidth=8*s;X.beginPath();X.moveTo(ex,ey);X.lineTo(ex+22*s,ey-32*s);X.stroke();X.lineCap='butt';
+ if(wand==='flame'||(wand==='dish'&&there)){X.fillStyle=cur.salt;for(let k=0;k<5;k++){X.beginPath();X.arc(lp.x+Math.cos(k*1.4+1)*5*s,lp.y+Math.sin(k*1.4+1)*5*s,1.8*s,0,7);X.fill()}}
+ X.font='12px Rubik';X.textAlign='center';const tw=X.measureText(cur.dish).width+12,lx=Math.max(4,dx+8*s-tw),ly=bench-34*s;
+ X.fillStyle='rgba(7,9,13,.8)';X.fillRect(lx,ly-13,tw,18);X.fillStyle='#c9d1db';X.fillText(cur.dish,lx+tw/2,ly)}
+
+/* ---------- stage: atom ---------- */
+function pickLine(){const L=cur.lines.filter(l=>l[0]<=700);const tot=L.reduce((s,l)=>s+l[1],0);let r=Math.random()*tot;for(const l of L){r-=l[1];if(r<=0)return l[0]}return L[0][0]}
+function drawAtom(){X.clearRect(0,0,W,H);const s=Math.min(1.15,H/290),cx=Math.min(W*.32,150),cy=H/2+6,R=[28*s,52*s,78*s];
+ X.strokeStyle='#2a3340';X.lineWidth=1.5;R.forEach(r=>{X.beginPath();X.arc(cx,cy,r,0,7);X.stroke()});
+ X.fillStyle='#ff7a59';X.beginPath();X.arc(cx,cy,9*s,0,7);X.fill();
+ X.fillStyle='#9aa6b4';X.font='12px Rubik';X.textAlign='center';X.fillText('ground state',cx,cy+R[0]+14);
+ let label='Tap <b>Heat the atom</b> to give the electron energy.',r=R[0];
+ if(lit){ph=(ph+(RM?0:1))%180;const p=RM?150:ph;
+  if(p<50)label='<b>1</b> The electron absorbs heat energy';else if(p<110){r=p<70?R[0]+(R[2]-R[0])*((p-50)/20):R[2];label='<b>2</b> It jumps up to an excited state';if(p>=70){X.fillStyle='#9aa6b4';X.fillText('excited state',cx,cy-R[2]-8)}}
+  else if(p<120){r=R[2]-(R[2]-R[0])*((p-110)/10);if(p===110){photonWl=pickLine();if(burn)tone(wl2hz(photonWl),0,.35,.05)}label='<b>3</b> It falls back to the ground state…'}
+  else{label=`<b>3</b> …and gives off light at ${photonWl.toFixed(0)} nm`;const len=(p-120)/60*(W-cx-R[2]-10);X.strokeStyle=wl2rgb(photonWl,1);X.lineWidth=3;X.beginPath();
+   for(let i=0;i<=len;i+=2){const xx=cx+R[2]+i,yy=cy+Math.sin(i*600/photonWl/3)*10;i?X.lineTo(xx,yy):X.moveTo(xx,yy)}X.stroke()}
+  if(p<50){X.fillStyle='rgba(255,120,60,.8)';for(let k=0;k<3;k++){const yy=cy+R[2]+12-((p*2+k*20)%50);X.beginPath();X.arc(cx-R[2]-16+k*10,yy,3,0,7);X.fill()}}}
+ X.fillStyle='#ffe066';X.beginPath();X.arc(cx,cy-r,6,0,7);X.fill();setCap(label)}
+
+/* ---------- stage: camera ---------- */
+let camSrc=null,camStream=null,camMoving=false,camURL=null,camNote='',oc=document.createElement('canvas'),ocx=oc.getContext('2d',{willReadFrequently:true}),camN=0;
+function drawCam(){X.clearRect(0,0,W,H);if(!camSrc)return;
+ const nw=camSrc.videoWidth||camSrc.naturalWidth||camSrc.width,nh=camSrc.videoHeight||camSrc.naturalHeight||camSrc.height;if(!nw||!nh)return;
+ const sc=Math.max(W/nw,H/nh),q=Math.min(1,(camMoving?360:640)/W),w=Math.max(1,Math.round(W*q)),h=Math.max(1,Math.round(H*q));
+ if(oc.width!==w)oc.width=w;if(oc.height!==h)oc.height=h;const dw=nw*sc*q,dh=nh*sc*q;ocx.drawImage(camSrc,(w-dw)/2,(h-dh)/2,dw,dh);
+ const im=ocx.getImageData(0,0,w,h),d=im.data,n=parseInt(cur.flame.slice(1),16),T=[n>>16,n>>8&255,n&255],meas=camN++%20===0;let sx=0,sy=0,sn=0;
+ for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(.3*r+.59*g+.11*b)/255;
+  if(meas&&mx>115&&mx-mn>.35*mx){const [hh,ss,vv]=rgb2hsv(r,g,b),ww=ss*vv;sx+=Math.cos(hh*Math.PI/180)*ww;sy+=Math.sin(hh*Math.PI/180)*ww;sn+=ww}
+  if(!lit)continue;const bright=Math.min(1,Math.max(0,(l-.45)/.25));if(!bright)continue;
+  const warm=Math.min(1,Math.max(0,(r-b)/51)),sat=mx?(mx-mn)/mx:0,hotp=Math.min(1,Math.max(0,(l-.88)/.08)),m=bright*Math.max(warm,sat*.8,hotp);if(!m)continue;
+  const core=hotp*.6;for(let c=0;c<3;c++){const tc=T[c]*Math.min(1,l*1.5)*(1-core)+255*core;d[i+c]=d[i+c]*(1-m)+tc*m}}
+ if(lit)ocx.putImageData(im,0,0);X.drawImage(oc,0,0,W,H);if(meas)showMatch(sx,sy,sn,w*h)}
+function showMatch(sx,sy,sn,px){const el=$('match');if(lit){el.hidden=true;return}if(sn<px*.004){el.hidden=false;el.textContent='No bright flame found yet. Get closer, in a darker room.';return}
+ let hue=Math.atan2(sy,sx)*180/Math.PI;if(hue<0)hue+=360;
+ const rk=IONS.map(io=>{let dd=Math.abs(hexHue(io.flame)-hue);dd=Math.min(dd,360-dd);return [io.short,dd]}).sort((a,b)=>a[1]-b[1]);
+ el.hidden=false;el.textContent=`Real flame color looks most like: ${rk[0][0]}`+((rk[0][0]==='Lithium'||rk[0][0]==='Strontium')?'. Careful, lithium and strontium are both red!':'')}
+let inClaude=false;try{inClaude=window.top!==window||/claude/i.test(location.hostname)}catch(e){inClaude=true}
+const onWeb=/^https?:$/.test(location.protocol);
+let liveOK=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&window.isSecureContext!==false&&onWeb;
+try{const fp=document.featurePolicy||document.permissionsPolicy;if(fp&&fp.allowsFeature&&!fp.allowsFeature('camera'))liveOK=false}catch(e){}
+function noLive(why){liveOK=false;$('camLive').hidden=true;$('clipBtn').classList.add('go');camNote=why+' Record a few seconds of the flame instead. The clip loops and changes color as you pick chemicals.';$('camMsg').textContent=camNote}
+if(!liveOK)noLive(inClaude?'Live view isn\'t allowed for pages inside Claude.':'Live view needs this page opened from an https web address.');
+async function startLive(){const v=document.createElement('video');v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');
+ try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})}
+ catch(e){camStream=null;const refused=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
+  if(inClaude||!refused)noLive(inClaude?'Live view can\'t run inside Claude.':'No camera could be started here.');
+  else{camNote='The browser blocked the camera. Allow the camera for this site in the browser\'s site permissions, then tap Live camera again. Or record a clip.';$('camMsg').textContent=camNote}
+  bonk();return}
+ camNote='';$('camMsg').textContent='';v.srcObject=camStream;try{await v.play()}catch(e){}camSrc=v;camMoving=true;tick();ui()}
+function stopCam(){if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}if(camSrc&&camSrc.pause){try{camSrc.pause()}catch(e){}}
+ if(camURL){URL.revokeObjectURL(camURL);camURL=null}camSrc=null;camMoving=false;$('match').hidden=true}
+function onPhoto(e){const f=e.target.files&&e.target.files[0];if(!f)return;stopCam();const u=URL.createObjectURL(f),img=new Image();
+ img.onload=()=>{camSrc=img;camURL=u;camN=0;tick();ui()};img.src=u;e.target.value='';ui()}
+function onClip(e){const f=e.target.files&&e.target.files[0];if(!f)return;stopCam();const u=URL.createObjectURL(f),v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;
+ $('camMsg').textContent='Loading your clip…';
+ v.onloadeddata=()=>{camSrc=v;camURL=u;camMoving=true;camN=0;$('camMsg').textContent=camNote;v.play().catch(()=>{});tick();ui()};
+ v.onerror=()=>{$('camMsg').textContent='That clip would not play here. Try a shorter one, or use Photo.';bonk()};v.src=u;e.target.value='';ui()}
+$('camLive').addEventListener('click',startLive);$('camStop').addEventListener('click',()=>{stopCam();ui()});$('camIn').addEventListener('change',onPhoto);$('camIn2').addEventListener('change',onPhoto);$('camVid').addEventListener('change',onClip);$('camVid2').addEventListener('change',onClip);
+function camUI(){const c=mode==='camera';$('camStart').hidden=!c||!!camSrc;$('camTools').hidden=!c||!camSrc;if(!c)$('match').hidden=true}
+
+/* ---------- loop ---------- */
+function drawOnce(){if(!X)return;if(mode==='burner')drawFlame();else if(mode==='atom')drawAtom();else{camN=0;drawCam()}}
+function raf(){t++;if(X){if(mode==='burner')drawFlame();else if(mode==='atom')drawAtom();else if(camMoving)drawCam()}
+ if(lit&&specA<1){specA=Math.min(1,specA+.05);renderSpec()}requestAnimationFrame(raf)}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;document.querySelectorAll('.seg button').forEach(o=>o.classList.toggle('on',o===b));
+ if(mode!=='camera'&&camStream)stopCam();if(camSrc&&camSrc.play&&!camStream){if(mode==='camera')camSrc.play().catch(()=>{});else camSrc.pause()}ph=0;tick();ui()}));
+
+/* ---------- the procedure ---------- */
+const done=x=>!!(st.seen[x.id]&&st.colors[x.id]);
+function todo(){for(let k=1;k<=ALL.length;k++){const j=(idx+k)%ALL.length;if(!done(ALL[j]))return j}return -1}
+function ignite(){lit=true;specA=RM?1:0;st.seen[cur.id]=true;save();hiss(.18,.7,3000);buzz(20)}
+function go(){
+ if(lit){if(!st.colors[cur.id])openSheet('obs');else advance();return}
+ if(mode==='camera'&&!camSrc){$('camMsg').textContent='Record a clip or take a photo first.';bonk();return}
+ if(mode==='burner'){
+  if(!burner){burner=true;tone(1800,0,.03,.05,'square');tone(1800,.09,.03,.05,'square');startBurn();buzz(15)}
+  else if(wand==='rest'){wand='dish';tone(300,0,.06,.06,'triangle');tone(250,.08,.06,.06,'triangle');buzz(10)}
+  else{wand='flame';ignite()}}
+ else{burner=true;wand='flame';startBurn();ignite()}
+ ui()}
+function advance(){const j=todo();if(j<0)finish();else choose(j)}
+function finish(){burner=false;lit=false;wand='rest';stopBurn();ui();openSheet('ws');setTimeout(()=>jump('an'),300)}
+function choose(i){idx=(i+ALL.length)%ALL.length;cur=ALL[idx];mark=null;ph=0;$('readout').textContent='tap a line';
+ if(mode==='burner'){lit=false;wand='rest';specA=1}else if(lit){st.seen[cur.id]=true;save();specA=RM?1:0}
+ tick();ui()}
+function goUI(){let T,S=cur.short;
+ if(lit){if(!st.colors[cur.id])T='Record what you see';else{const j=todo();T=j<0?'Finish the worksheet':'Next: '+ALL[j].short+' ›';S=j<0?'and turn the burner off':cur.short+' recorded ✓'}}
+ else if(mode==='burner'){T=!burner?'Light the burner':wand==='rest'?'Dip the loop':'Hold it in the flame';S=!burner?'start here':wand==='rest'?'in the '+cur.dish:cur.short}
+ else if(mode==='camera'){T='Add '+cur.short;S='to your real flame'}
+ else{T='Heat the atom';S=cur.short}
+ $('goT').textContent=T;$('goS').textContent=S;
+ $('tObs').classList.toggle('ping',lit&&(!st.colors[cur.id]||!st.ans[cur.id]));
+ $('tWs').classList.toggle('ping',!has('hyp')||(ALL.every(done)&&!(st.ans.match&&has('just'))))}
+function coach(){if(mode==='atom')return;let h='';const n=esc(cur.short);
+ if(mode==='camera')h=!camSrc?'':lit?`Your flame with <b>${n}</b>.`+(st.colors[cur.id]?'':' Record what you see.'):`Your real flame. Tap <b>Add ${n}</b>.`;
+ else if(!burner)h=has('hyp')||Object.keys(st.seen).length?'<b>Step 1</b> Light the burner.':'Write your hypothesis in the <b>Worksheet</b> first. Then light the burner.';
+ else if(!lit)h=wand==='rest'?`<b>Step 2</b> Dip the clean loop in the ${esc(cur.dish)}.`:'<b>Step 3</b> Salt is on the loop. Hold it in the flame.';
+ else if(!st.colors[cur.id])h='<b>Step 4</b> What color is the flame? Record it.';
+ else if(todo()<0)h='All seven tested! Turn off the burner and finish your worksheet.';
+ else h=`<b>${n} recorded.</b> Compare its lines with the firework, then go on.`;
+ setCap(h)}
+function renderChips(){const c=$('chips');c.innerHTML=ALL.map((x,i)=>`<button type="button" role="tab" data-i="${i}" aria-selected="${i===idx}" class="${i===idx?'sel':''}"><span class="dot" style="background:${st.seen[x.id]?x.flame:'#333'}"></span>${esc(x.short)}${done(x)?'<span class="ck">✓</span>':''}</button>`).join('');
+ c.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>choose(+b.dataset.i)));
+ const s=c.querySelector('.sel');if(s)c.scrollTo({left:s.offsetLeft-(c.clientWidth-s.offsetWidth)/2,behavior:RM?'auto':'smooth'});
+ const n=ALL.filter(done).length;$('dots').innerHTML=ALL.map(x=>`<i style="${done(x)?'background:'+x.flame:''}"></i>`).join('')+`<b>${n}/${ALL.length}</b>`;
+ $('dots').setAttribute('aria-label',`${n} of ${ALL.length} tested. Open worksheet`)}
+function ui(){renderChips();renderSpec();renderObs();renderTables();renderProg();coach();goUI();camUI();drawOnce()}
+$('go').addEventListener('click',go);
+$('prev').addEventListener('click',()=>choose(idx-1));$('next').addEventListener('click',()=>choose(idx+1));
+{let sx=null,sy=0;const s=$('stage');s.addEventListener('pointerdown',e=>{if(e.target.closest('button,label'))return;sx=e.clientX;sy=e.clientY});
+ s.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)choose(idx+(dx<0?1:-1))});
+ s.addEventListener('pointercancel',()=>{sx=null})}
+document.addEventListener('keydown',e=>{if(document.querySelector('.sheet.on')||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.key==='ArrowRight')choose(idx+1);else if(e.key==='ArrowLeft')choose(idx-1);else if(e.key===' '&&e.target===document.body){e.preventDefault();go()}});
+
+/* ---------- sheets ---------- */
+let open=null;
+function openSheet(id){closeSheet();open=$('sh-'+id);open.classList.add('on');$('scrim').classList.add('on');tick();requestAnimationFrame(()=>{drawMini();drawObsSpec()})}
+function closeSheet(){if(!open)return;open.classList.remove('on');open.style.transform='';open=null;$('scrim').classList.remove('on')}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>openSheet(b.dataset.s)));
+$('dots').addEventListener('click',()=>openSheet('ws'));
+$('scrim').addEventListener('click',closeSheet);
+document.querySelectorAll('.close').forEach(b=>b.addEventListener('click',closeSheet));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+document.querySelectorAll('.grab').forEach(g=>{let y0=null;g.addEventListener('pointerdown',e=>{y0=e.clientY;g.setPointerCapture(e.pointerId)});
+ g.addEventListener('pointermove',e=>{if(y0==null||!open)return;const dy=Math.max(0,e.clientY-y0);open.style.transition='none';open.style.transform=`translateY(${dy}px)`});
+ g.addEventListener('pointerup',e=>{if(y0==null||!open)return;const dy=e.clientY-y0;y0=null;open.style.transition='';if(dy>70)closeSheet();else open.style.transform=''})});
+function jump(k){const b=$('wsBody'),el=$('s-'+k);if(el)b.scrollTo({top:el.offsetTop-56,behavior:RM?'auto':'smooth'})}
+
+/* ---------- record sheet ---------- */
+function drawObsSpec(){drawSpec($('sp3'),cur.lines,true,{mark,scale:true})}
+function renderObs(){const b=$('obsBody'),f=$('obsGo');
+ if(!lit){b.innerHTML=`<h2>${esc(cur.name)}</h2><p class="muted">Hold this sample in the flame first. Then come back to record its color and lines.</p>`;f.textContent='Back to the bench';return}
+ const v=st.colors[cur.id]||'';
+ b.innerHTML=`<h2>${esc(cur.name)}</h2>
+ <div class="lbl"><span>1. Flame color, for Table 1</span>${v?'<b>'+esc(v)+' ✓</b>':''}</div>
+ <div class="sw">${PICKS.map(([n,c])=>`<button type="button" data-n="${n}" class="${v===n?'sel':''}" style="background:${c}">${n}</button>`).join('')}</div>
+ <div class="lbl"><span>2. Its bright lines, saved to Table 2</span><span id="ro3">tap a line</span></div>
+ <canvas class="sp" id="sp3"></canvas>
+ <div class="lbl"><span>3. Lab partner question</span></div><div id="qb"></div>`;
+ b.querySelectorAll('.sw button').forEach(x=>x.addEventListener('click',()=>{st.colors[cur.id]=x.dataset.n;save();tone(880,0,.12,.06);buzz(10);ui()}));
+ bindRead($('sp3'),()=>cur.lines,()=>$('ro3'),drawObsSpec);drawObsSpec();mc($('qb'),cur.q,cur.id);
+ const j=todo();f.textContent=v?(j<0?'Finish the worksheet':'Next: '+ALL[j].short+' ›'):'Back to the flame'}
+$('obsGo').addEventListener('click',()=>{const next=lit&&st.colors[cur.id];closeSheet();if(next)advance()});
+function mc(host,q,key){host.innerHTML=`<div>${esc(q.t)}</div><div class="opts">${q.o.map((o,i)=>`<button type="button" data-i="${i}" class="${st.ans[key]&&i===q.a?'right':''}">${esc(o)}</button>`).join('')}</div><div class="fb">${st.ans[key]?esc(q.y):''}</div>`;
+ const fb=host.querySelector('.fb');host.querySelectorAll('.opts button').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.i;
+  if(i===q.a){b.className='right';fb.textContent=q.y;st.ans[key]=true;save();ding();goUI()}else{b.className='wrong';fb.textContent='Not quite. '+q.n;bonk()}}))}
+
+/* ---------- worksheet ---------- */
+function renderTables(){$('t1').innerHTML=ALL.map(x=>`<tr><td>${esc(x.name)}</td><td><input data-id="${x.id}" value="${esc(st.colors[x.id]||'')}" placeholder="not recorded" aria-label="Flame color for ${esc(x.name)}"></td></tr>`).join('');
+ $('t1').querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{st.colors[i.dataset.id]=i.value;save();renderChips();goUI();renderProg()}));
+ $('t2').innerHTML=ALL.map(x=>`<tr><td>${esc(x.name)}</td><td><canvas data-id="${x.id}"></canvas></td></tr>`).join('');drawMini()}
+function drawMini(){$('t2').querySelectorAll('canvas').forEach(c=>{const x=ALL.find(a=>a.id===c.dataset.id);drawSpec(c,x.lines,!!st.seen[x.id],{scale:true})})}
+const SECT=[['hyp','Hypothesis',()=>has('hyp')],['t1','Table 1',()=>ALL.filter(x=>st.colors[x.id]).length],['t2','Table 2',()=>ALL.filter(x=>st.seen[x.id]).length],
+ ['an','Analysis',()=>!!(st.ans.match&&has('just'))],['q1','Q1',()=>has('q1')],['q2','Q2',()=>has('q2')],['q3','Q3',()=>has('q3')]];
+function renderProg(){$('prog').innerHTML=SECT.map(([k,l,f])=>{const v=f(),num=typeof v==='number',ok=num?v===ALL.length:v;return `<button type="button" data-j="${k}" class="${ok?'ok':''}">${l}${num?' '+v+'/'+ALL.length:''}${ok?' ✓':''}</button>`}).join('');
+ $('prog').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>jump(b.dataset.j)))}
+const MFB={li:'Close! Lithium\'s flame is red too. But compare the strips: does lithium have the bright blue line near 461 nm, or the cluster of lines between 640 and 690 nm?',
+ sr:'You got it. Now justify it below in your own words.',
+ cu1:'Was copper(I)\'s flame red? Check Table 1.',cu2:'Was the cupric flame red? Check Table 1.',k:'Potassium\'s flame was lilac, not red.',na:'Sodium\'s flame was yellow-orange, and it has basically one line. The firework has many.'};
+$('mopts').innerHTML=IONS.map(x=>`<button type="button" data-id="${x.id}" class="${st.ans.match===x.id?'right':''}">${esc(x.short)}</button>`).join('');
+if(st.ans.match==='sr')$('mfb').textContent=MFB.sr;
+$('mopts').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{$('mopts').querySelectorAll('button').forEach(o=>o.className='');
+ const ok=b.dataset.id==='sr';b.className=ok?'right':'wrong';$('mfb').textContent=MFB[b.dataset.id];ok?ding():bonk();if(ok){st.ans.match='sr';save();renderProg();goUI()}}));
+const WQ=[['q1','1. Explain how the colors in the flame tests are produced (in terms of electrons and energy states).'],
+ ['q2','2. Street lights are yellow/orange, not white. Based on your flame test data, what gaseous element is in street lights?'],
+ ['q3','3. Why are spectral lines from the bright line spectrum called "fingerprints" of atoms?']];
+const HINTS={
+ hyp:['A hypothesis is your best guess before you test. The guiding question is: what metal ion causes fireworks to be red?','Fill in the blanks: If I heat each metal ion in a flame, then the one that burns ___ could be the ion in red fireworks, because each element gives off its own ___ of light.'],
+ just:['Start with Table 1. Which ions gave a red flame? Is that enough to pick just one?','Now use Table 2. Put the firework\'s lines next to each red ion\'s lines. Which ones line up?','A strong answer names the ion, its flame color, and at least two wavelengths that match the firework.'],
+ q1:['Hold a sample in the flame, then switch the stage to Atom. What does the heat do to the electron?','What are the names for the electron\'s normal level and the higher one it jumps to? Both are in your worksheet\'s Background.','When it falls back down, where does the extra energy go? Why does each wavelength show up as a certain color?'],
+ q2:['Look at Table 1. Which ion gave a yellow-orange flame?','Check that ion\'s spectrum. Where is almost all of its light?','White light has every color. Does that ion\'s spectrum have every color?'],
+ q3:['What is special about a person\'s fingerprint?','Did any two ions have exactly the same line pattern, even lithium and strontium, which are both red?','How did the line pattern let you identify the firework when the flame color alone couldn\'t?']};
+$('wqs').innerHTML=WQ.map(([k,t])=>`<h3 id="s-${k}">${esc(t)}</h3><textarea id="${k}" placeholder="Answer in your own words"></textarea><button type="button" class="hb" data-h="${k}">Give me a hint</button><div id="h_${k}"></div>`).join('');
+function showHints(k){const n=st.hints[k]||0,h=HINTS[k];$('h_'+k).innerHTML=h.slice(0,n).map(s=>`<div class="hint">${esc(s)}</div>`).join('');
+ const b=document.querySelector(`[data-h="${k}"]`);b.disabled=n>=h.length;b.textContent=n>=h.length?'No more hints':n?'Another hint':'Give me a hint'}
+Object.keys(HINTS).forEach(k=>{document.querySelector(`[data-h="${k}"]`).addEventListener('click',()=>{st.hints[k]=Math.min(HINTS[k].length,(st.hints[k]||0)+1);save();tick();showHints(k)});showHints(k);
+ const ta=$(k);ta.value=st[k]||'';ta.addEventListener('input',()=>{st[k]=ta.value;save();renderProg();goUI();coach()})});
+
+$('copy').addEventListener('click',async()=>{const m=ALL.find(x=>x.id===st.ans.match);
+ const L=['FLAME TEST & SPECTROSCOPY','','Hypothesis: '+(st.hyp||''),'','Table 1: Flame Test',...ALL.map(x=>`${x.name}: ${st.colors[x.id]||''}`),'',
+ 'Table 2: Brightest lines (nm)',...ALL.map(x=>`${x.name}: ${st.seen[x.id]?x.lines.filter(l=>l[1]>=.3).map(l=>l[0].toFixed(0)).join(', '):'not tested'}`),'',
+ 'Analysis: '+(m?m.name:''),st.just||'','',...WQ.map(([k,t])=>t+'\n'+(st[k]||'')+'\n')];
+ const b=$('copy');try{await navigator.clipboard.writeText(L.join('\n'));b.textContent='Copied!';ding()}catch(e){b.textContent='Copy blocked'}setTimeout(()=>b.textContent='Copy worksheet',2000)});
+
+/* ---------- init ---------- */
+function resize(){[X,W,H]=fit(cv);renderSpec();drawOnce()}
+const ro=new ResizeObserver(resize);ro.observe($('stage'));
+setSnd();resize();ui();
+if(RM){setInterval(()=>{if(mode==='camera'&&camMoving)drawCam()},100)}else raf();
+}
+</script>
+</body>
+</html>

@@ -292,6 +292,8 @@ function xform(){const sc=Math.max(W/media.w,H/media.h),dw=media.w*sc,dh=media.h
  return {dw,dh,ox:Math.min(0,Math.max(W-dw,W/2-view.x*dw)),oy:Math.min(0,Math.max(H-dh,H*.55-view.y*dh))}}
 function geom(){
  if(media){const t=xform(),cx=t.ox+anchor.x*t.dw,cy=t.oy+anchor.y*t.dh,sz=anchor.size*t.dh,wpx=Math.max(12,(anchor.wd||anchor.size*.4)*t.dh);
+  if(isLive()){const L=Math.max(44,sz),Wd=Math.max(14,(anchor.wd||.05)*t.dh),dx=anchor.dx==null?0:anchor.dx,dy=anchor.dy==null?-1:anchor.dy;
+   return {dir:true,cx,cy,sz:L,L,Wd,dx,dy,tx:cx-dx*L*.5,ty:cy-dy*L*.5,wx:cx-dx*L*.18,wy:cy-dy*L*.18,bx:cx,by:cy,fh:L,bw:Wd,rx:L*.7}}
   return {bx:cx,by:cy+sz*.3,fh:Math.max(70,sz*1.5),bw:Math.max(18,Math.min(sz*.5,wpx*1.3)),cx,cy,sz,rx:Math.max(sz*.4,Math.min(sz*1.3,wpx*2.4))}}
  const fh=Math.min(H*.52,280);return {bx:W/2,by:H*.74,fh,bw:fh*.2,cx:W/2,cy:H*.74-fh*.4,sz:fh}}
 
@@ -311,10 +313,14 @@ function drawSky(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#
  g.fillStyle='#fff';for(const s of STARS){g.globalAlpha=s[2]*.6;g.fillRect(s[0]*W,s[1]*H,1.5,1.5)}g.globalAlpha=1;
  g.fillStyle='#080b17';for(const b of BLD)g.fillRect(b[0]*W,H-b[2]*H,b[1]*W+1,b[2]*H)}
 function drawMedia(){const t=xform();try{g.drawImage(media.src,t.ox,t.oy,t.dw,t.dh)}catch(e){}}
-function tint(G,el,m){if(m<.02)return;const c=el.map(v=>v|0),ry=G.sz*1.1,gr=g.createRadialGradient(0,0,0,0,0,ry);
+function tint(G,el,m){if(m<.02)return;
+ if(G.dir){const c=el.map(v=>v|0),R=G.L*.78,rw=Math.max(G.Wd*1.5,G.L*.2),gr=g.createRadialGradient(0,0,0,0,0,R);
+  gr.addColorStop(0,`rgba(${c},${m})`);gr.addColorStop(.6,`rgba(${c},${m*.85})`);gr.addColorStop(1,`rgba(${c},0)`);
+  g.save();g.translate(G.cx,G.cy);g.rotate(Math.atan2(G.dy,G.dx));g.scale(1,rw/R);g.globalCompositeOperation='color';g.fillStyle=gr;g.fillRect(-R,-R,R*2,R*2);g.restore();return}
+ const c=el.map(v=>v|0),ry=G.sz*1.1,gr=g.createRadialGradient(0,0,0,0,0,ry);
  gr.addColorStop(0,`rgba(${c},${m})`);gr.addColorStop(.55,`rgba(${c},${m*.85})`);gr.addColorStop(1,`rgba(${c},0)`);
  g.save();g.translate(G.cx,G.cy);g.scale(G.rx/ry,1);g.globalCompositeOperation='color';g.fillStyle=gr;g.fillRect(-ry,-ry,ry*2,ry*2);g.restore()}
-function glow(G,el,m){const c=(media?el:mix(BLUE,el,m)).map(v=>v|0),a=media?m*.3:.14+.18*m;if(a<.01)return;
+function glow(G,el,m){const c=(media?el:mix(BLUE,el,m)).map(v=>v|0),a=media?m*(G.dir?.2:.3):.14+.18*m;if(a<.01)return;
  const R=media?G.sz*1.4:G.fh*1.15,k=media?Math.min(1,G.rx*1.6/R):1,x=media?G.cx:G.bx,y=media?G.cy:G.by-G.fh*.4,gr=g.createRadialGradient(0,0,0,0,0,R);gr.addColorStop(0,`rgba(${c},${a})`);gr.addColorStop(1,`rgba(${c},0)`);
  g.save();g.translate(x,y);g.scale(k,1);g.globalCompositeOperation='lighter';g.fillStyle=gr;g.fillRect(-R,-R,R*2,R*2);g.restore()}
 
@@ -322,20 +328,22 @@ const P=[],SP=[];let acc=0;
 function drawFlame(G,dt,el,m){
  acc+=dt*(media?70:120);
  while(acc>=1){acc--;const core=Math.random()<.3,life=(core?.35:.55)+Math.random()*.4;
+  if(G.dir){const al=Math.random()*.3*G.L,pp=(Math.random()-.5)*G.Wd*(core?.5:1),sp=G.L*(.7+Math.random()*.5)/life;
+   P.push({x:G.tx+G.dx*al-G.dy*pp,y:G.ty+G.dy*al+G.dx*pp,vx:G.dx*sp,vy:G.dy*sp-G.L*.22,age:0,life,r:Math.max(8,G.Wd*(core?.7:1.2))*(.8+Math.random()*.5),core,d:1});continue}
   P.push({x:G.bx+(Math.random()-.5)*G.bw*(core?.5:1),y:G.by+(Math.random()-.5)*4,vx:(Math.random()-.5)*G.bw*.6,vy:-G.fh*(core?.72:1)/life*(.75+Math.random()*.4),age:0,life,r:G.bw*(core?.55:.95)*(.8+Math.random()*.5),core})}
  g.globalCompositeOperation='lighter';
  for(let i=P.length-1;i>=0;i--){const p=P[i];p.age+=dt;if(p.age>=p.life){P.splice(i,1);continue}
-  const t=p.age/p.life;p.x+=p.vx*dt+(G.bx-p.x)*2.2*dt;p.y+=p.vy*dt;
+  const t=p.age/p.life;p.x+=p.vx*dt+(p.d?0:(G.bx-p.x)*2.2*dt);p.y+=p.vy*dt;
   const rad=p.r*(1-.7*t)+2;let col,a;
   if(media){if(m<.02)continue;col=p.core?mix(el,[255,255,255],.45):el;a=m*(1-t)*(p.core?.42:.5)*Math.min(1,t*6)}
   else{const cm=m*Math.min(1,Math.max(0,(t-.04)/.28));col=mix(p.core?[190,225,255]:BLUE,p.core?mix(el,[255,255,255],.5):el,cm);a=(1-t)*(p.core?.42:.34)*Math.min(1,t*8+.2)}
   g.globalAlpha=a;g.drawImage(sprite(col),p.x-rad,p.y-rad,rad*2,rad*2)}
  g.globalAlpha=1;g.globalCompositeOperation='source-over'}
-function drawWire(G,m,k){const tx=G.bx+G.bw*.12,ty=G.by-G.fh*.3,sx=W+24,sy=ty-40,ex=sx+(tx+7-sx)*k,ey=sy+(ty-sy)*k;
+function drawWire(G,m,k){const tx=G.dir?G.wx:G.bx+G.bw*.12,ty=G.dir?G.wy:G.by-G.fh*.3,sx=W+24,sy=ty-40,ex=sx+(tx+7-sx)*k,ey=sy+(ty-sy)*k;
  g.lineCap='round';g.lineWidth=2;g.strokeStyle='#aab3c8';g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ey);g.stroke();
  g.strokeStyle=m>.1?`rgb(255,${(190-70*m)|0},${(130-90*m)|0})`:'#aab3c8';g.beginPath();g.arc(ex-6,ey,6,0,6.2832);g.stroke();
  g.fillStyle=`rgba(255,255,255,${.9-.5*m})`;g.beginPath();g.arc(ex-6,ey,2.8,0,6.2832);g.fill()}
-function sparks(G,el,n){for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2.4,v=70+Math.random()*230;SP.push({x:G.bx+G.bw*.1,y:G.by-G.fh*.3,vx:Math.cos(a)*v,vy:Math.sin(a)*v,age:0,life:.3+Math.random()*.5,c:mix(el,[255,255,255],.45).map(v=>v|0)})}}
+function sparks(G,el,n){for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2.4,v=70+Math.random()*230;SP.push({x:G.dir?G.wx:G.bx+G.bw*.1,y:G.dir?G.wy:G.by-G.fh*.3,vx:Math.cos(a)*v,vy:Math.sin(a)*v,age:0,life:.3+Math.random()*.5,c:mix(el,[255,255,255],.45).map(v=>v|0)})}}
 function drawSparks(dt){g.globalCompositeOperation='lighter';for(let i=SP.length-1;i>=0;i--){const p=SP[i];p.age+=dt;if(p.age>=p.life){SP.splice(i,1);continue}p.vy+=320*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.fillStyle=`rgba(${p.c},${1-p.age/p.life})`;g.fillRect(p.x-1,p.y-1,2.4,2.4)}g.globalCompositeOperation='source-over'}
 
 /* ---------- firework ---------- */
@@ -374,30 +382,57 @@ function detect(seed){
  return {x:(sx/sum+.5)/aw,y:(sy/sum+.5)/ah,size:Math.min(.5,Math.max(.08,sz*1.1)),wd:Math.max(.03,(mxx-mnx+1)/aw*media.w/media.h),best}}
 function track(){const r=detect({x:anchor.x,y:anchor.y,r:.18});if(r){anchor.x+=(r.x-anchor.x)*.3;anchor.y+=(r.y-anchor.y)*.3;anchor.size+=(r.size-anchor.size)*.15;const w0=anchor.wd||r.wd;anchor.wd=w0+(r.wd-w0)*.15}}
 /* live camera: a torch flame is the bright, blue-dominant patch; white lamps and windows are ignored */
+let bgm=null,scr=null,wts=null,lum=null;
+/* A flame is blue light that was not in the scene a moment ago. Blue things that sit still (a gas cylinder, a painting,
+   a bluish envelope, a screen) are learned as background, and learning speeds up while the camera itself is moving. */
 function detectBlue(){
- const aw=AW(),ah=AH(aw);if(an.width!==aw||an.height!==ah){an.width=aw;an.height=ah}
+ const aw=AW(),ah=AH(aw),N=aw*ah;if(an.width!==aw||an.height!==ah){an.width=aw;an.height=ah}
  let d;try{ag.drawImage(media.src,0,0,aw,ah);d=ag.getImageData(0,0,aw,ah).data}catch(e){return null}
- const score=i=>{const r=d[i],gg=d[i+1],b=d[i+2];return b>185&&b>r*1.2&&b>=gg*.98?(b-r)*(b/255):0};
- let best=0,bx=0,by=0;for(let y=0;y<ah;y++)for(let x=0;x<aw;x++){const v=score((y*aw+x)*4);if(v>best){best=v;bx=x;by=y}}
- if(best<40)return null;
- const rp=Math.round(aw*.2),x0=Math.max(0,bx-rp),x1=Math.min(aw-1,bx+rp),y0=Math.max(0,by-rp),y1=Math.min(ah-1,by+rp),thr=best*.4;
- let sx=0,sy=0,sum=0,n=0,mnx=aw,mxx=0,mny=ah,mxy=0;
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=(y*aw+x)*4,v=score(i);if(v>=thr){sx+=x*v;sy+=y*v;sum+=v;n++;if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y}}
- if(n<2)return null;
- const sz=Math.max((mxy-mny+1)/ah,(mxx-mnx+1)/aw*media.w/media.h);
- return {x:(sx/sum+.5)/aw,y:(sy/sum+.5)/ah,size:Math.min(.5,Math.max(.06,sz*1.2)),wd:Math.max(.03,(mxx-mnx+1)/aw*media.w/media.h),best}}
+ if(!scr||scr.length!==N){scr=new Float32Array(N);wts=new Float32Array(N);lum=new Uint8Array(N)}
+ let first=false,moved=0;if(!bgm||bgm.length!==N){bgm=new Float32Array(N);first=true}
+ for(let i=0,j=0;i<N;i++,j+=4){const r=d[j],gg=d[j+1],b=d[j+2],v=b>110?(b-Math.max(r,gg*.85))*(b/255):0,l=(r*2+gg*5+b)>>3;
+  scr[i]=v>0?v:0;if(Math.abs(l-lum[i])>16)moved++;lum[i]=l}
+ if(first)bgm.set(scr);
+ if(lock.rebase){const q=lock.rebase,rr=aw*.15;lock.rebase=null;bgm.set(scr);
+  for(let y=Math.max(0,Math.round(q.y*ah-rr));y<=Math.min(ah-1,Math.round(q.y*ah+rr));y++)for(let x=Math.max(0,Math.round(q.x*aw-rr));x<=Math.min(aw-1,Math.round(q.x*aw+rr));x++)bgm[y*aw+x]=0}
+ const moving=!first&&moved>N*.1,held=lock.present,hb=Math.max(.14,(anchor.size||.2)*.8)*ah,ax=anchor.x*aw,ay=anchor.y*ah,aOut=moving?.5:.06,aIn=lock.core?0:.02;
+ let best=0,bi=-1,nb=0,nbi=-1;
+ for(let y=0;y<ah;y++)for(let x=0;x<aw;x++){
+  const i=y*aw+x,v=scr[i],inBox=held&&Math.abs(x-ax)<=hb&&Math.abs(y-ay)<=hb;let w=0;
+  if(v>=35&&(inBox||!moving)){let m=bgm[i];if(x>0&&bgm[i-1]>m)m=bgm[i-1];if(x<aw-1&&bgm[i+1]>m)m=bgm[i+1];if(y>0&&bgm[i-aw]>m)m=bgm[i-aw];if(y<ah-1&&bgm[i+aw]>m)m=bgm[i+aw];
+   const nv=v-m*1.2;if(nv>=22)w=nv}
+  wts[i]=w;if(w>best){best=w;bi=i}if(inBox&&w>nb){nb=w;nbi=i}
+  bgm[i]+=(v-bgm[i])*(inBox?aIn:aOut)}
+ const si=nbi>=0?nbi:bi;if(si<0){lock.core=false;return null}
+ const sx0=si%aw,sy0=(si-sx0)/aw,rp=Math.round(aw*.3),x0=Math.max(0,sx0-rp),x1=Math.min(aw-1,sx0+rp),y0=Math.max(0,sy0-rp),y1=Math.min(ah-1,sy0+rp);
+ let n=0,sum=0,sx=0,sy=0,sxx=0,syy=0,sxy=0,vmax=0,core=0;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*aw+x,w=wts[i];if(w>0){n++;sum+=w;sx+=x*w;sy+=y*w;sxx+=x*x*w;syy+=y*y*w;sxy+=x*y*w;if(scr[i]>vmax)vmax=scr[i];if(scr[i]>=95&&d[i*4+2]>=232)core++}}
+ if(n<3){lock.core=false;return null}
+ lock.core=core>=2; /* a bright saturated core marks a real flame: stop learning it as background */
+ const mx=sx/sum,my=sy/sum,cxx=sxx/sum-mx*mx+.08,cyy=syy/sum-my*my+.08,cxy=sxy/sum-mx*my,hd=Math.sqrt((cxx-cyy)*(cxx-cyy)/4+cxy*cxy),l1=(cxx+cyy)/2+hd,l2=Math.max(.05,(cxx+cyy)/2-hd);
+ let th=.5*Math.atan2(2*cxy,cxx-cyy),dx=Math.cos(th),dy=Math.sin(th);
+ /* the hottest pixels sit at the nozzle; the flame points away from them */
+ let hs=0,hx=0,hy=0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*aw+x;if(wts[i]>0&&scr[i]>=vmax*.8){hs++;hx+=x;hy+=y}}
+ const len=4*Math.sqrt(l1)+1,wid=4*Math.sqrt(l2)+1,vx=mx-hx/hs,vy=my-hy/hs,sure=Math.hypot(vx,vy)>len*.08;
+ if(sure?vx*dx+vy*dy<0:dy>0){dx=-dx;dy=-dy}
+ return {x:(mx+.5)/aw,y:(my+.5)/ah,size:Math.min(.6,Math.max(.05,len/ah)),wd:Math.min(.3,Math.max(.02,wid/ah)),dx,dy,sure,best}}
 function liveTrack(){
- let r=null;
- if(lock.manual){r=detect({x:anchor.x,y:anchor.y,r:.14});if(r&&r.best<lock.ref*.6)r=null;if(r)lock.miss=0;else if(++lock.miss>30){lock.manual=false;lock.miss=0}}
- if(!lock.manual)r=detectBlue();
+ const r=detectBlue();
+ if(lock.manual){
+  if(r&&Math.hypot(r.x-anchor.x,(r.y-anchor.y)*media.h/media.w)<.3){lock.manual=false;lock.conf=1}
+  else{if(++lock.miss>30){lock.manual=false;lock.miss=0;lock.conf=0}lock.present=lock.manual;return}}
  lock.conf+=((r?1:0)-lock.conf)*.3;lock.present=lock.conf>.5;
- if(r){const k=lock.conf<.35?1:.35;anchor.x+=(r.x-anchor.x)*k;anchor.y+=(r.y-anchor.y)*k;anchor.size+=(r.size-anchor.size)*(lock.conf<.35?1:.2);{const w0=lock.conf<.35?r.wd:anchor.wd||r.wd;anchor.wd=w0+(r.wd-w0)*.2}view.x+=(anchor.x-view.x)*.04;view.y+=(anchor.y-view.y)*.04}}
-function manualLock(u,v){const r=detect({x:u,y:v,r:.1});anchor={x:r?r.x:u,y:r?r.y:v,size:r?r.size:anchor.size,wd:r?r.wd:anchor.wd};lock.manual=true;lock.miss=0;lock.ref=r?r.best:0;lock.conf=1;lock.present=true;buzz(12)}
-function hud(G){if(pres<.05)return;const s=Math.max(26,G.sz*.62),sx=Math.max(22,G.rx*.85),x=G.cx,y=G.cy,c=10;
+ if(r){const snap=lock.conf<.35||anchor.dx==null,k=snap?1:.35;let dx=r.dx,dy=r.dy;
+  anchor.x+=(r.x-anchor.x)*k;anchor.y+=(r.y-anchor.y)*k;anchor.size+=(r.size-anchor.size)*(snap?1:.2);anchor.wd=snap||!anchor.wd?r.wd:anchor.wd+(r.wd-anchor.wd)*.2;
+  if(!snap){if(!r.sure&&dx*anchor.dx+dy*anchor.dy<0){dx=-dx;dy=-dy}dx=anchor.dx+(dx-anchor.dx)*.25;dy=anchor.dy+(dy-anchor.dy)*.25;const q=Math.hypot(dx,dy)||1;dx/=q;dy/=q}
+  anchor.dx=dx;anchor.dy=dy;view.x+=(anchor.x-view.x)*.04;view.y+=(anchor.y-view.y)*.04}}
+function manualLock(u,v){anchor={x:u,y:v,size:.16,wd:.05,dx:0,dy:-1};lock.rebase={x:u,y:v};lock.manual=true;lock.miss=0;lock.conf=1;lock.present=true;buzz(12)}
+function hud(G){if(pres<.05)return;const ex=Math.abs(G.dx)*G.L/2+Math.abs(G.dy)*G.Wd/2+12,ey=Math.abs(G.dy)*G.L/2+Math.abs(G.dx)*G.Wd/2+12,x=G.cx,y=G.cy,c=10;
  g.globalAlpha=pres;g.strokeStyle='#f0b545';g.lineWidth=1.5;g.beginPath();
- [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>{const px=x+a*sx,py=y+b*s;g.moveTo(px,py-b*c);g.lineTo(px,py);g.lineTo(px-a*c,py)});g.stroke();
+ [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>{const px=x+a*ex,py=y+b*ey;g.moveTo(px,py-b*c);g.lineTo(px,py);g.lineTo(px-a*c,py)});
+ g.moveTo(G.tx+6,G.ty);g.arc(G.tx,G.ty,6,0,6.2832);g.stroke();
  g.font='500 10px ui-monospace,Menlo,monospace';g.fillStyle='#f0b545';g.textAlign='left';
- g.fillText(cur&&!fwMode()?`FLAME LOCKED \u00B7 ${cur.sym}${cur.ch}`:'FLAME LOCKED',x-sx,y-s-6<12?y+s+14:y-s-6);g.globalAlpha=1}
+ g.fillText(cur&&!fwMode()?`FLAME LOCKED · ${cur.sym}${cur.ch}`:'FLAME LOCKED',x-ex,y-ey-6<12?y+ey+14:y-ey-6);g.globalAlpha=1}
 async function startLive(){
  torchErr('');
  try{
@@ -408,7 +443,7 @@ async function startLive(){
   useMedia({kind:'live',src:v,w:v.videoWidth||1280,h:v.videoHeight||720,stream:st});
  }catch(e){torchErr(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'The camera was blocked. Allow camera access for this page, or use a photo instead.':'No camera could be started here. Use a photo instead.')}}
 function dropMedia(){if(media){try{if(media.kind==='video'){media.src.pause();media.src.remove();URL.revokeObjectURL(media.url)}else if(media.kind==='live'){media.stream.getTracks().forEach(t=>t.stop());media.src.srcObject=null;media.src.remove()}}catch(e){}}media=null}
-function useMedia(m){dropMedia();RK.length=0;ST.length=0;media=m;lock.manual=false;lock.conf=0;lock.present=false;lock.miss=0;aiNote='';
+function useMedia(m){dropMedia();RK.length=0;ST.length=0;media=m;lock.manual=false;lock.conf=0;lock.present=false;lock.miss=0;aiNote='';bgm=null;P.length=0;
  if(m.kind==='live'){anchor={x:.5,y:.5,size:.2};view={x:.5,y:.5};closeSheet('torch');cur=null;step='pick';render();toast('Camera on');return}
  anchor=detect(null)||{x:.5,y:.5,size:.2};view={x:anchor.x,y:anchor.y};closeSheet('torch');cur=null;step='calib';render()}
 const torchErr=t=>{$('#torchMsg').textContent=t};
@@ -452,7 +487,7 @@ function frame(ts){
  if(step==='calib'){g.strokeStyle='#f0b545';g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.arc(G.cx,G.cy,Math.max(24,G.sz*.55)+Math.sin(ts/250)*2,0,6.2832);g.stroke();g.setLineDash([])}
  const hb=Math.round(heat*100);if(hb!==hbLast){hbLast=hb;hbar.style.width=hb+'%'}
  if(step==='heat'&&!fw)setPill(live?(heating?(heat<.85?'Heating the sample\u2026':'There it is. Name that colour below.'):(heated?'Bring the flame back for another look':'Bring the torch flame into view')):(holding?(heat<.85?'Keep holding\u2026':'There it is. Name that colour below.'):(heated?'Hold again for another look':'Press and hold the flame')));
- else if(live&&step==='pick')setPill(lock.present?'Flame locked. Pick a sample.':'Looking for your flame. Tap it on screen to mark it.')}
+ else if(live&&step==='pick')setPill(lock.present?'Flame locked. Pick a sample.':'Watching for a blue flame. Light the torch in view, or tap the flame.')}
 
 /* ---------- heating by touch ---------- */
 function startHeat(){holding=true;if(media&&media.kind==='video')media.src.play().catch(()=>{})}

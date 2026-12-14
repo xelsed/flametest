@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firework flame lab</title>
+<meta name="claude:search" content="A virtual flame test and spectroscopy lab. Pick a metal salt, heat it in the burner flame to see its colour, sweep a spectroscope to measure its emission lines, then match a red firework to the metal that causes it. It can recolour a real torch flame from a photo, a clip or a live camera, and has an AI lab partner to ask questions. A dark lab bench with sound and vibration and a notebook that fills in the data tables. Also called a flame test simulator or emission spectrum lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{/* One-screen phone app in a single dark world: flame stage on top, step panel below, notebook and torch sheets slide over. */
+--night:#0a0e1c;--bench:#121930;--panel:#18213f;--rule:#2d3a66;--chalk:#eef2fb;--dim:#a3aecb;--brass:#f0b545;--brass-ink:#1d1503;--good:#63d6a1;--warn:#ff9478;
+--display:'Unbounded','Trebuchet MS',sans-serif;--body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'DM Mono',ui-monospace,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--chalk);font:16px/1.45 var(--body);display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,.btn{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--bench);border-bottom:1px solid var(--rule);flex:0 0 auto;--claude-color:var(--chalk);--claude-background:var(--panel);--claude-radius:10px;--claude-height:36px;--claude-font-family:var(--body)}
+.brand{font:700 15px/1 var(--display);letter-spacing:.02em;margin-right:auto;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.brand i{width:10px;height:15px;border-radius:50%/62% 62% 38% 38%;background:linear-gradient(#ffd27a,#ff5a2a)}
+.lbl{display:none}
+@media (min-width:480px){.lbl{display:inline}}
+.tool{height:36px;min-width:36px;padding:0 10px;border-radius:10px;border:1px solid var(--rule);background:var(--panel);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px}
+</style>
+<claude-header class="top">
+  <span class="brand"><i></i>Flame lab</span>
+  <button class="tool" id="snd" aria-pressed="true" aria-label="Sound on"></button>
+  <button class="tool" id="nbBtn" data-act="book" aria-label="Open notebook"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 4v16M12.5 9h3.5"/></svg><span class="lbl">Notebook</span></button>
+</claude-header>
+
+<style>
+#stage{position:relative;flex:1 1 0;min-height:190px;background:radial-gradient(60% 70% at 50% 60%,#16224a 0,#070a15 100%);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden;outline-offset:-3px}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pill{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:14px;background:rgba(10,14,28,.74);border:1px solid var(--rule);font:500 12.5px/1.3 var(--mono);text-align:center;pointer-events:none;width:max-content;max-width:calc(100% - 32px)}
+#heatbar{position:absolute;left:16px;right:16px;bottom:10px;height:6px;border-radius:3px;background:rgba(255,255,255,.14);pointer-events:none}
+#heatbar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#4080ff,var(--brass))}
+.shake{animation:shake .35s}
+@keyframes shake{20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,-2px)}80%{transform:translate(3px,2px)}}
+#toast{position:fixed;left:50%;top:110px;transform:translate(-50%,-12px);background:var(--chalk);color:var(--night);font-weight:600;font-size:14px;padding:8px 14px;border-radius:999px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:40;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.aibtn{position:absolute;right:12px;bottom:26px;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--brass);background:rgba(10,14,28,.82);color:var(--brass);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+</style>
+<main id="stage" tabindex="0" role="button" aria-label="Burner flame. Press and hold to heat the sample.">
+  <canvas id="cv"></canvas>
+  <p class="pill" id="pill">Pick a sample below</p>
+  <div id="heatbar" hidden><i></i></div>
+  <button class="aibtn" id="aiBtn" data-act="ai" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>Ask AI</button>
+</main>
+<div id="toast" role="status"></div>
+
+<style>
+#panel{flex:0 0 auto;max-height:58%;overflow-y:auto;background:var(--bench);border-top:1px solid var(--rule);padding:14px 16px 18px;display:flex;flex-direction:column;gap:10px}
+#panel>*{width:100%;max-width:560px;margin-left:auto;margin-right:auto}
+.step{margin:0;font:500 12px/1.2 var(--mono);color:var(--brass);text-transform:uppercase;letter-spacing:.08em}
+.lead{margin:0;color:var(--dim);font-size:14.5px}
+.lead b{color:var(--chalk);font-weight:600}
+#panel h2{font-size:18px;line-height:1.25}
+.rack{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.vial{position:relative;border:1px solid var(--rule);background:var(--panel);border-radius:12px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px}
+.vial b{font:700 17px/1 var(--display)}
+.vial small{font-size:11.5px;line-height:1.2;color:var(--dim)}
+.vial.next{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass) inset}
+.vial.done{border-color:var(--good)}
+.vial.done::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--good)}
+.vial.mystery b{color:var(--warn)}
+.vial.torch{border-style:dashed;color:var(--brass)}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chips.off{opacity:.38}
+.chips.nope{animation:shake .3s}
+.chip{border:1px solid var(--rule);background:var(--panel);border-radius:999px;padding:9px 4px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.chip i{width:12px;height:12px;border-radius:50%;flex:0 0 auto}
+.cta{border:0;background:var(--brass);color:var(--brass-ink);border-radius:12px;padding:12px 16px;font-weight:700;font-size:15px;text-align:center}
+.cta:disabled{opacity:.38;cursor:default}
+.ghost{border:1px solid var(--rule);background:transparent;border-radius:12px;padding:11px 14px;font-weight:600;font-size:14px;text-align:center}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>.cta{flex:1 1 auto}
+.msg{margin:0;font-size:14px;color:var(--warn);min-height:1.4em}
+.fact{margin:0;font-size:14px;color:var(--good);min-height:1.4em}
+.spec{width:100%;height:92px;border-radius:10px;border:1px solid var(--rule);background:#000;touch-action:none;display:block}
+.read{font:500 12.5px var(--mono);color:var(--dim);display:flex;justify-content:space-between;gap:8px}
+.lines{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;min-height:28px}
+.lines li{font:500 12px var(--mono);border:1px solid var(--rule);border-radius:999px;padding:4px 9px;display:flex;gap:6px;align-items:center}
+.lines li i{width:8px;height:8px;border-radius:50%}
+.scroller{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;min-width:0;scrollbar-width:none;border-radius:8px}
+.scroller::-webkit-scrollbar{display:none}
+.card{flex:0 0 100%;scroll-snap-align:center;min-width:0;display:flex;flex-direction:column;gap:4px}
+.spk{width:100%;height:auto;display:block}
+.cap{font:500 12px var(--mono);color:var(--dim);display:flex;justify-content:space-between;gap:8px}
+.cap b{color:var(--chalk);font-weight:500}
+@media (min-width:900px){body{display:grid;grid-template-columns:minmax(0,1fr) 440px;grid-template-rows:auto minmax(0,1fr)}.top{grid-column:1/-1}#stage{grid-column:1;grid-row:2}#panel{grid-column:2;grid-row:2;max-height:none;border-top:0;border-left:1px solid var(--rule);padding:22px 20px}}
+</style>
+<section id="panel" aria-label="Experiment steps"></section>
+
+<style>
+.sheet{position:fixed;inset:0;background:var(--night);z-index:20;display:flex;flex-direction:column}
+.sheet>header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--rule);background:var(--bench);flex:0 0 auto}
+.sheet>header h2{font-size:16px;margin-right:auto}
+.sheet .body{overflow-y:auto;padding:18px 16px 28px;display:flex;flex-direction:column;gap:24px;width:100%;max-width:640px;margin:0 auto}
+.sheet h3{font-size:14px;margin-bottom:8px}
+.sheet p{margin:0}
+.note{color:var(--dim);font-size:14.5px;max-width:65ch}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--rule)}
+th{font:500 11.5px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+td.v{font-family:var(--mono)}
+td.none,.nm{color:var(--dim)}
+.t2{display:flex;flex-direction:column;gap:14px;margin-top:10px}
+.item{display:flex;flex-direction:column;gap:4px}
+.item b{font-weight:600;font-size:14.5px}
+.nm{font:500 12.5px var(--mono)}
+.result{border:1px solid var(--good);border-radius:12px;padding:12px 14px;background:var(--bench)}
+.result b{color:var(--good)}
+.atom{display:flex;flex-direction:column;gap:8px}
+#atom{width:100%;height:150px;display:block;border:1px solid var(--rule);border-radius:12px;background:var(--bench)}
+.think{display:flex;flex-direction:column;gap:8px}
+details{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;background:var(--bench)}
+summary{font-weight:600;cursor:pointer}
+details p{margin-top:8px;color:var(--dim);font-size:14.5px}
+.safe{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}
+.col{display:flex;flex-direction:column;gap:8px}
+.sheet .chat{flex:1 1 auto;min-height:0;gap:10px}
+.bub{max-width:86%;padding:10px 12px;border-radius:14px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.ai{align-self:flex-start;background:var(--bench);border:1px solid var(--rule)}
+.bub.me{align-self:flex-end;background:var(--brass);color:var(--brass-ink)}
+.bub.wait{color:var(--dim)}
+.bub.err{border-color:var(--warn)}
+.ask{flex:0 0 auto;border-top:1px solid var(--rule);background:var(--bench);padding:10px 16px 14px;display:flex;flex-direction:column;gap:8px}
+.ask>*{width:100%;max-width:608px;margin:0 auto}
+.quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.quick button{flex:0 0 auto;border:1px solid var(--rule);background:var(--panel);border-radius:999px;padding:7px 11px;font-size:13px;font-weight:600;white-space:nowrap}
+.askrow{display:flex;gap:8px;align-items:flex-end}
+#aiIn{flex:1 1 auto;min-width:0;resize:none;border:1px solid var(--rule);border-radius:12px;background:var(--night);color:var(--chalk);font:16px/1.35 var(--body);padding:11px 12px;max-height:120px}
+#aiMic,#aiSend{height:46px}
+#aiMic.live{background:var(--warn);color:var(--night);border-color:var(--warn)}
+</style>
+<section class="sheet" id="book" hidden aria-label="Lab notebook">
+  <header><h2>Lab notebook</h2><button class="tool" data-act="closeBook">Back to the bench</button></header>
+  <div class="body" id="bookBody"></div>
+</section>
+
+<section class="sheet" id="torch" hidden aria-label="Use a real flame">
+  <header><h2>Use a real flame</h2><button class="tool" data-act="closeTorch">Close</button></header>
+  <div class="body">
+    <p class="note" id="torchIntro">A live camera view is blocked for pages inside Claude. Here you take one photo or a short clip of the torch flame, switch the torch off, and the lab keeps that flame burning on screen. The file version of this lab, opened in a browser, tracks the flame live.</p>
+    <div>
+      <h3>Before the torch is lit</h3>
+      <ol class="safe">
+        <li>An adult lights and holds the torch. Nobody else touches it.</li>
+        <li>Hold it at least an arm's length from the screen and from anyone watching, with the flame pointing up and away. The student stays beside the adult, never between the torch and the screen.</li>
+        <li>Clear the space first. No paper, curtains, loose sleeves or hair nearby, and a bare heat-safe surface underneath.</li>
+        <li>Dim the lights so the flame stands out, and hold it steady for the shot.</li>
+        <li>Nothing goes into the real flame. The app adds the chemicals.</li>
+        <li>Switch the torch off whenever nothing is being tested: between samples with a live camera, or as soon as the photo or clip is taken.</li>
+      </ol>
+    </div>
+    <div class="col">
+      <button class="cta" id="liveBtn" data-act="live" hidden>Start live camera</button>
+      <label class="cta btn" id="photoLbl" for="photoIn" role="button" tabindex="0">Take a flame photo</label>
+      <label class="ghost btn" for="clipIn" role="button" tabindex="0">Record a 5-second clip</label>
+      <button class="ghost" data-act="builtin">Use the built-in burner</button>
+      <p class="msg" id="torchMsg" role="status"></p>
+    </div>
+  </div>
+</section>
+<section class="sheet" id="ai" hidden aria-label="AI lab partner">
+  <header><h2>Lab partner</h2><button class="tool" id="aiVoice" aria-pressed="false" aria-label="Read replies aloud" hidden></button><button class="tool" data-act="closeAi">Close</button></header>
+  <div class="body chat" id="aiLog" aria-live="polite"></div>
+  <form class="ask" id="aiForm">
+    <div class="quick" id="aiQuick">
+      <button type="button" data-q="Explain what I am looking at right now and what I should notice.">What am I looking at?</button>
+      <button type="button" data-q="Why does each metal give the flame a different colour?">Why different colours?</button>
+      <button type="button" data-q="Help me write my hypothesis in the If, then, because form. Ask me what I predict first.">Help with my hypothesis</button>
+      <button type="button" data-fill="Here is my answer to question 1: ">Check my answer</button>
+    </div>
+    <div class="askrow">
+      <label class="vh" for="aiIn">Your question</label>
+      <textarea id="aiIn" rows="1" placeholder="Ask about a flame, a spectrum or a question"></textarea>
+      <button type="button" class="tool" id="aiMic" aria-pressed="false" aria-label="Dictate your question" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="cta" id="aiSend" type="button">Ask</button>
+    </div>
+  </form>
+</section>
+<input class="vh" type="file" id="photoIn" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input class="vh" type="file" id="clipIn" accept="video/*" capture="environment" tabindex="-1" aria-hidden="true">
+
+<script>
+(()=>{'use strict';
+const $=s=>document.querySelector(s);
+
+/* ---------- data: flame colours and emission lines (nm, relative brightness) ---------- */
+const CU=[[427.5,.3],[465.1,.4],[510.6,.7],[515.3,.85],[521.8,1],[578.2,.65]];
+const SR=[[460.7,.85],[496.2,.3],[548.1,.3],[606,.75],[640.8,.75],[650.4,.6],[679.1,.6],[687.8,.6],[707,.5]];
+const S=[
+ {id:'li',sym:'Li',ch:'⁺',name:'Lithium',salt:'Lithium chloride',rgb:[236,38,84],ok:['crimson','scarlet'],lines:[[460.3,.4],[497.2,.2],[610.4,.6],[670.8,1]],fact:'One strong red line near 671 nm gives lithium its crimson flame.'},
+ {id:'cu1',sym:'Cu',ch:'⁺',name:'Copper',salt:'Copper(I) chloride',rgb:[24,196,200],ok:['bluegreen','green'],lines:CU,fact:'Cu⁺ and Cu²⁺ are both copper. See whether their lines agree.'},
+ {id:'cu2',sym:'Cu',ch:'²⁺',name:'Cupric',salt:'Copper(II) chloride',rgb:[70,222,96],ok:['green','bluegreen'],lines:CU,fact:'Same lines as Cu⁺. The pattern belongs to the element.'},
+ {id:'k',sym:'K',ch:'⁺',name:'Potassium',salt:'Potassium chloride',rgb:[186,140,255],ok:['lilac'],lines:[[404.4,.55],[693.9,.2],[766.4,1],[769.9,.9]],fact:'The lines near 766 nm are almost too red to see, so the flame looks pale lilac.'},
+ {id:'na',sym:'Na',ch:'⁺',name:'Sodium',salt:'Sodium chloride',rgb:[255,186,36],ok:['yellow'],lines:[[589.3,1,'589 nm, double line']],fact:'Nearly all of sodium’s light is one yellow double line at 589 nm.'},
+ {id:'sr',sym:'Sr',ch:'²⁺',name:'Strontium',salt:'Strontium chloride',rgb:[255,64,28],ok:['scarlet','crimson'],lines:SR,fact:'A cluster of red and orange lines, plus one blue line.'},
+ {id:'fw',sym:'?',ch:'',name:'Firework',salt:'Red firework',rgb:[255,64,28],ok:['scarlet','crimson'],lines:SR,fact:'Remember this pattern. You need it to find the match.'}];
+const KNOWN=S.filter(s=>s.id!=='fw');
+const OPT=[['crimson','Crimson red',[236,38,84]],['scarlet','Scarlet red',[255,64,28]],['yellow','Yellow-orange',[255,186,36]],['green','Green',[70,222,96]],['bluegreen','Blue-green',[24,196,200]],['lilac','Lilac',[186,140,255]]];
+const BLUE=[64,128,255],L0=390,L1=780;
+const lx=(l,w)=>(l-L0)/(L1-L0)*w;
+const optLabel=k=>{const o=OPT.find(o=>o[0]===k);return o?o[1]:''};
+const rowName=(s,i)=>s.id==='fw'?'Unknown (firework)':`${i+1}. ${s.name} (${s.sym}${s.ch})`;
+const lineLabel=l=>l[2]||Math.round(l[0])+' nm';
+function wl(l){let r=0,g=0,b=0;
+ if(l<440){r=(440-l)/60;b=1}else if(l<490){g=(l-440)/50;b=1}else if(l<510){g=1;b=(510-l)/20}else if(l<580){r=(l-510)/70;g=1}else if(l<645){r=1;g=(645-l)/65}else r=1;
+ let f=1;if(l<420)f=.3+.7*(l-380)/40;else if(l>700)f=.3+.7*(780-l)/80;f=Math.max(f,.5);
+ return [r,g,b].map(v=>Math.round(255*Math.pow(Math.min(1,v)*f,.8)))}
+const ICON={
+ cam:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+ on:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>',
+ off:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>'};
+
+/* ---------- saved progress ---------- */
+const KEY='flamelab.v1';
+let save={res:{},solved:false,muted:false};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.res)save=Object.assign(save,j)}catch(e){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+const done=id=>{const r=save.res[id];return !!(r&&r.c&&r.s)};
+const knownsDone=()=>KNOWN.every(s=>done(s.id));
+
+/* ---------- state ---------- */
+let step='pick',cur=null,heated=false,holding=false,heat=0,found=new Set(),matchIdx=0,matchGo=null,sheetOpen=false;
+let media=null,anchor={x:.5,y:.5,size:.2},view={x:.5,y:.5};
+const lock={present:false,conf:0,manual:false,ref:0,miss:0};
+const isLive=()=>!!media&&media.kind==='live';
+const liveOK=(()=>{try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.isSecureContext)return false;const fp=document.featurePolicy||document.permissionsPolicy;if(fp&&fp.allowsFeature)return fp.allowsFeature('camera');return window.top===window}catch(e){return false}})();
+let sample=null,tts=null,dict=null,aiBusy=false,aiNote='',voiceOn=false,dictOn=false;const aiHist=[];
+const fwMode=()=>!!cur&&cur.id==='fw'&&step!=='pick';
+
+/* ---------- sound ---------- */
+let AC=null,master=null,nbuf=null,hissG=null,rumG=null;
+function audio(){
+ if(AC){if(AC.state==='suspended')AC.resume().catch(()=>{});return AC}
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+  AC=new C();master=AC.createGain();master.gain.value=save.muted?0:1;master.connect(AC.destination);
+  nbuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const n=AC.createBufferSource();n.buffer=nbuf;n.loop=true;
+  const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=.45;
+  hissG=AC.createGain();hissG.gain.value=0;n.connect(bp);bp.connect(hissG);hissG.connect(master);
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=170;
+  rumG=AC.createGain();rumG.gain.value=0;n.connect(lp);lp.connect(rumG);rumG.connect(master);
+  n.start();if(AC.state==='suspended')AC.resume().catch(()=>{});
+ }catch(e){AC=null}
+ return AC}
+function roar(v){if(!AC)return;const t=AC.currentTime,q=fwMode()||sheetOpen;hissG.gain.setTargetAtTime(q?0:.02+.15*v,t,.08);rumG.gain.setTargetAtTime(q?0:.45*v,t,.1)}
+function tone(f,dur=.18,vol=.16,type='sine',delay=0){if(!AC)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05)}
+function pop(delay=0,vol=.3,hp=2500,dur=.04){if(!AC)return;const t=AC.currentTime+delay,s=AC.createBufferSource();s.buffer=nbuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*1.5,dur+.05)}
+function crackle(n=14,span=.6,vol=.22){for(let i=0;i<n;i++)pop(Math.random()*span,vol*(.4+Math.random()*.6),1800+Math.random()*3000,.02+Math.random()*.05)}
+function boom(){if(!AC)return;const t=AC.currentTime,s=AC.createBufferSource();s.buffer=nbuf;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(900,t);f.frequency.exponentialRampToValueAtTime(60,t+1.2);const g=AC.createGain();g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.0001,t+1.5);s.connect(f);f.connect(g);g.connect(master);s.start(t,0,1.6);
+ const o=AC.createOscillator(),og=AC.createGain();o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(32,t+.5);og.gain.setValueAtTime(.7,t);og.gain.exponentialRampToValueAtTime(.0001,t+.6);o.connect(og);og.connect(master);o.start(t);o.stop(t+.7)}
+function whistle(dur=.85){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(500,t);o.frequency.exponentialRampToValueAtTime(1900,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.08,t+.1);g.gain.linearRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05)}
+const pitch=l=>196*Math.pow(780/l,2); /* shorter wavelength, higher frequency, higher note */
+const chime=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.35,.13,'triangle',i*.09));
+const thunk=()=>tone(140,.2,.2,'triangle');
+
+/* ---------- vibration ---------- */
+const canVib=typeof navigator.vibrate==='function';let hapLabel=null;
+try{const l=document.createElement('label');l.className='vh';l.setAttribute('aria-hidden','true');const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);hapLabel=l}catch(e){}
+function buzz(p){try{if(canVib){navigator.vibrate(p);return}if(hapLabel){const n=Array.isArray(p)?Math.min(3,Math.ceil(p.length/2)):1;for(let k=0;k<n;k++)setTimeout(()=>{try{hapLabel.click()}catch(e){}},k*90)}}catch(e){}}
+
+/* ---------- stage ---------- */
+const stage=$('#stage'),cv=$('#cv'),g=cv.getContext('2d'),pillEl=$('#pill'),hbWrap=$('#heatbar'),hbar=hbWrap.firstElementChild;
+let W=0,H=0,DPR=1,pillT='';
+function size(){const r=stage.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+if(window.ResizeObserver)new ResizeObserver(size).observe(stage);else window.addEventListener('resize',size);size();
+const setPill=t=>{if(t!==pillT){pillT=t;pillEl.textContent=t}};
+const shake=()=>{stage.classList.remove('shake');void stage.offsetWidth;stage.classList.add('shake')};
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const sprites=new Map();
+function sprite(c){const k=((c[0]>>3)<<10)|((c[1]>>3)<<5)|(c[2]>>3);let s=sprites.get(k);if(s)return s;if(sprites.size>240)sprites.clear();
+ s=document.createElement('canvas');s.width=s.height=64;const x=s.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32),rgb=`${c[0]|0},${c[1]|0},${c[2]|0}`;
+ gr.addColorStop(0,`rgba(${rgb},.9)`);gr.addColorStop(.35,`rgba(${rgb},.42)`);gr.addColorStop(1,`rgba(${rgb},0)`);x.fillStyle=gr;x.fillRect(0,0,64,64);sprites.set(k,s);return s}
+
+function xform(){const sc=Math.max(W/media.w,H/media.h),dw=media.w*sc,dh=media.h*sc;
+ return {dw,dh,ox:Math.min(0,Math.max(W-dw,W/2-view.x*dw)),oy:Math.min(0,Math.max(H-dh,H*.55-view.y*dh))}}
+function geom(){
+ if(media){const t=xform(),cx=t.ox+anchor.x*t.dw,cy=t.oy+anchor.y*t.dh,sz=anchor.size*t.dh,wpx=Math.max(12,(anchor.wd||anchor.size*.4)*t.dh);
+  return {bx:cx,by:cy+sz*.3,fh:Math.max(70,sz*1.5),bw:Math.max(18,Math.min(sz*.5,wpx*1.3)),cx,cy,sz,rx:Math.max(sz*.4,Math.min(sz*1.3,wpx*2.4))}}
+ const fh=Math.min(H*.52,280);return {bx:W/2,by:H*.74,fh,bw:fh*.2,cx:W/2,cy:H*.74-fh*.4,sz:fh}}
+
+function drawLab(G,el,m){
+ const amb=mix(BLUE,el,m).map(v=>v|0);
+ g.fillStyle='#070a15';g.fillRect(0,0,W,H);
+ const gr=g.createRadialGradient(G.bx,G.cy,10,G.bx,G.cy,Math.max(W,H)*.8);gr.addColorStop(0,`rgba(${amb},${.2+.16*m})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ const by=H*.9;g.fillStyle='#0f1528';g.fillRect(0,by,W,H-by);g.fillStyle=`rgba(${amb},.25)`;g.fillRect(0,by,W,1.5);
+ const bw=Math.max(14,G.bw*.55),top=G.by+3,mg=g.createLinearGradient(G.bx-bw/2,0,G.bx+bw/2,0);
+ mg.addColorStop(0,'#55451f');mg.addColorStop(.42,'#dab561');mg.addColorStop(1,'#665223');
+ g.fillStyle=mg;g.fillRect(G.bx-bw/2,top,bw,by-top-8);
+ g.fillStyle='#8f7838';g.fillRect(G.bx-bw*.72,top+(by-top)*.5,bw*1.44,7);
+ g.fillStyle='#2b3554';g.fillRect(G.bx-bw*2.3,by-10,bw*4.6,10)}
+const STARS=Array.from({length:46},()=>[Math.random(),Math.random()*.72,Math.random()*.6+.2]);
+const BLD=[];{let x=0;while(x<1){const w=.05+Math.random()*.09;BLD.push([x,w,.05+Math.random()*.12]);x+=w}}
+function drawSky(){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#04050d');gr.addColorStop(1,'#161c3a');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.fillStyle='#fff';for(const s of STARS){g.globalAlpha=s[2]*.6;g.fillRect(s[0]*W,s[1]*H,1.5,1.5)}g.globalAlpha=1;
+ g.fillStyle='#080b17';for(const b of BLD)g.fillRect(b[0]*W,H-b[2]*H,b[1]*W+1,b[2]*H)}
+function drawMedia(){const t=xform();try{g.drawImage(media.src,t.ox,t.oy,t.dw,t.dh)}catch(e){}}
+function tint(G,el,m){if(m<.02)return;const c=el.map(v=>v|0),ry=G.sz*1.1,gr=g.createRadialGradient(0,0,0,0,0,ry);
+ gr.addColorStop(0,`rgba(${c},${m})`);gr.addColorStop(.55,`rgba(${c},${m*.85})`);gr.addColorStop(1,`rgba(${c},0)`);
+ g.save();g.translate(G.cx,G.cy);g.scale(G.rx/ry,1);g.globalCompositeOperation='color';g.fillStyle=gr;g.fillRect(-ry,-ry,ry*2,ry*2);g.restore()}
+function glow(G,el,m){const c=(media?el:mix(BLUE,el,m)).map(v=>v|0),a=media?m*.3:.14+.18*m;if(a<.01)return;
+ const R=media?G.sz*1.4:G.fh*1.15,k=media?Math.min(1,G.rx*1.6/R):1,x=media?G.cx:G.bx,y=media?G.cy:G.by-G.fh*.4,gr=g.createRadialGradient(0,0,0,0,0,R);gr.addColorStop(0,`rgba(${c},${a})`);gr.addColorStop(1,`rgba(${c},0)`);
+ g.save();g.translate(x,y);g.scale(k,1);g.globalCompositeOperation='lighter';g.fillStyle=gr;g.fillRect(-R,-R,R*2,R*2);g.restore()}
+
+const P=[],SP=[];let acc=0;
+function drawFlame(G,dt,el,m){
+ acc+=dt*(media?70:120);
+ while(acc>=1){acc--;const core=Math.random()<.3,life=(core?.35:.55)+Math.random()*.4;
+  P.push({x:G.bx+(Math.random()-.5)*G.bw*(core?.5:1),y:G.by+(Math.random()-.5)*4,vx:(Math.random()-.5)*G.bw*.6,vy:-G.fh*(core?.72:1)/life*(.75+Math.random()*.4),age:0,life,r:G.bw*(core?.55:.95)*(.8+Math.random()*.5),core})}
+ g.globalCompositeOperation='lighter';
+ for(let i=P.length-1;i>=0;i--){const p=P[i];p.age+=dt;if(p.age>=p.life){P.splice(i,1);continue}
+  const t=p.age/p.life;p.x+=p.vx*dt+(G.bx-p.x)*2.2*dt;p.y+=p.vy*dt;
+  const rad=p.r*(1-.7*t)+2;let col,a;
+  if(media){if(m<.02)continue;col=p.core?mix(el,[255,255,255],.45):el;a=m*(1-t)*(p.core?.42:.5)*Math.min(1,t*6)}
+  else{const cm=m*Math.min(1,Math.max(0,(t-.04)/.28));col=mix(p.core?[190,225,255]:BLUE,p.core?mix(el,[255,255,255],.5):el,cm);a=(1-t)*(p.core?.42:.34)*Math.min(1,t*8+.2)}
+  g.globalAlpha=a;g.drawImage(sprite(col),p.x-rad,p.y-rad,rad*2,rad*2)}
+ g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+function drawWire(G,m,k){const tx=G.bx+G.bw*.12,ty=G.by-G.fh*.3,sx=W+24,sy=ty-40,ex=sx+(tx+7-sx)*k,ey=sy+(ty-sy)*k;
+ g.lineCap='round';g.lineWidth=2;g.strokeStyle='#aab3c8';g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ey);g.stroke();
+ g.strokeStyle=m>.1?`rgb(255,${(190-70*m)|0},${(130-90*m)|0})`:'#aab3c8';g.beginPath();g.arc(ex-6,ey,6,0,6.2832);g.stroke();
+ g.fillStyle=`rgba(255,255,255,${.9-.5*m})`;g.beginPath();g.arc(ex-6,ey,2.8,0,6.2832);g.fill()}
+function sparks(G,el,n){for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2.4,v=70+Math.random()*230;SP.push({x:G.bx+G.bw*.1,y:G.by-G.fh*.3,vx:Math.cos(a)*v,vy:Math.sin(a)*v,age:0,life:.3+Math.random()*.5,c:mix(el,[255,255,255],.45).map(v=>v|0)})}}
+function drawSparks(dt){g.globalCompositeOperation='lighter';for(let i=SP.length-1;i>=0;i--){const p=SP[i];p.age+=dt;if(p.age>=p.life){SP.splice(i,1);continue}p.vy+=320*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.fillStyle=`rgba(${p.c},${1-p.age/p.life})`;g.fillRect(p.x-1,p.y-1,2.4,2.4)}g.globalCompositeOperation='source-over'}
+
+/* ---------- firework ---------- */
+const RK=[],ST=[];let flash=0,autoFw=0;
+function launch(loud){if(RK.length>3)return;RK.push({sx:W*(.35+Math.random()*.3),sy:H+6,tx:W*(.22+Math.random()*.56),ty:H*(.2+Math.random()*.2),t:0,d:.85,loud});autoFw=2.4;if(loud)whistle(.85)}
+function explode(r){const R=Math.min(W,H)*.62;
+ for(let i=0;i<96;i++){const a=Math.random()*6.2832,v=(.2+.8*Math.sqrt(Math.random()))*R;ST.push({x:r.tx,y:r.ty,vx:Math.cos(a)*v,vy:Math.sin(a)*v,age:0,life:1.1+Math.random()*.9,c:Math.random()<.14?[255,214,196]:[255,64,28],r:7+Math.random()*6})}
+ flash=r.loud?1:.5;if(r.loud){boom();crackle(28,1.3,.16);buzz([150,60,60,40,40]);shake()}else pop(0,.1,200,.2)}
+function drawFireworks(dt){g.globalCompositeOperation='lighter';
+ for(let i=RK.length-1;i>=0;i--){const r=RK[i];r.t+=dt;const k=Math.min(1,r.t/r.d),e=1-(1-k)*(1-k),x=r.sx+(r.tx-r.sx)*e,y=r.sy+(r.ty-r.sy)*e;
+  g.globalAlpha=1;g.drawImage(sprite([255,200,150]),x-6,y-6,12,12);
+  if(Math.random()<.7)ST.push({x,y,vx:(Math.random()-.5)*30,vy:40+Math.random()*40,age:0,life:.3+Math.random()*.3,c:[255,170,90],r:3});
+  if(k>=1){RK.splice(i,1);explode(r)}}
+ for(let i=ST.length-1;i>=0;i--){const p=ST[i];p.age+=dt;if(p.age>=p.life){ST.splice(i,1);continue}
+  const t=p.age/p.life,dr=Math.max(0,1-1.7*dt);p.vx*=dr;p.vy=p.vy*dr+75*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+  g.globalAlpha=Math.pow(1-t,1.3)*(.75+.25*Math.sin(p.age*40+i));g.drawImage(sprite(p.c),p.x-p.r,p.y-p.r,p.r*2,p.r*2)}
+ g.globalAlpha=1;if(flash>.01){g.fillStyle=`rgba(255,90,50,${flash*.22})`;g.fillRect(0,0,W,H);flash*=Math.max(0,1-4*dt)}
+ g.globalCompositeOperation='source-over'}
+
+/* ---------- real flame: find it in the photo or clip ---------- */
+const an=document.createElement('canvas'),ag=an.getContext('2d',{willReadFrequently:true});
+const AW=()=>isLive()?96:64,AH=aw=>Math.max(16,Math.min(192,Math.round(aw*media.h/media.w)));
+function detect(seed){
+ if(!media)return null;const aw=AW(),ah=AH(aw);
+ if(an.width!==aw||an.height!==ah){an.width=aw;an.height=ah}
+ let d;try{ag.drawImage(media.src,0,0,aw,ah);d=ag.getImageData(0,0,aw,ah).data}catch(e){return null}
+ const score=(x,y)=>{const i=(y*aw+x)*4,r=d[i],gg=d[i+1],b=d[i+2];return Math.max(r,gg,b)*.55+b*.45-Math.max(0,r-b)*.35};
+ let x0=0,x1=aw-1,y0=0,y1=ah-1;
+ if(seed){const rp=seed.r*aw;x0=Math.max(0,Math.round(seed.x*aw-rp));x1=Math.min(aw-1,Math.round(seed.x*aw+rp));y0=Math.max(0,Math.round(seed.y*ah-rp));y1=Math.min(ah-1,Math.round(seed.y*ah+rp))}
+ let best=-1,bx=0,by=0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const s=score(x,y);if(s>best){best=s;bx=x;by=y}}
+ if(best<90)return null;
+ if(!seed)return detect({x:(bx+.5)/aw,y:(by+.5)/ah,r:.22})||{x:(bx+.5)/aw,y:(by+.5)/ah,size:.18,best};
+ const thr=best*.72;let sx=0,sy=0,sum=0,mnx=aw,mxx=0,mny=ah,mxy=0;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const s=score(x,y);if(s>=thr){const w=s-thr+1;sx+=x*w;sy+=y*w;sum+=w;if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y}}
+ const sz=Math.max((mxy-mny+1)/ah,(mxx-mnx+1)/aw*media.w/media.h);
+ return {x:(sx/sum+.5)/aw,y:(sy/sum+.5)/ah,size:Math.min(.5,Math.max(.08,sz*1.1)),wd:Math.max(.03,(mxx-mnx+1)/aw*media.w/media.h),best}}
+function track(){const r=detect({x:anchor.x,y:anchor.y,r:.18});if(r){anchor.x+=(r.x-anchor.x)*.3;anchor.y+=(r.y-anchor.y)*.3;anchor.size+=(r.size-anchor.size)*.15;const w0=anchor.wd||r.wd;anchor.wd=w0+(r.wd-w0)*.15}}
+/* live camera: a torch flame is the bright, blue-dominant patch; white lamps and windows are ignored */
+function detectBlue(){
+ const aw=AW(),ah=AH(aw);if(an.width!==aw||an.height!==ah){an.width=aw;an.height=ah}
+ let d;try{ag.drawImage(media.src,0,0,aw,ah);d=ag.getImageData(0,0,aw,ah).data}catch(e){return null}
+ const score=i=>{const r=d[i],gg=d[i+1],b=d[i+2];return b>185&&b>r*1.2&&b>=gg*.98?(b-r)*(b/255):0};
+ let best=0,bx=0,by=0;for(let y=0;y<ah;y++)for(let x=0;x<aw;x++){const v=score((y*aw+x)*4);if(v>best){best=v;bx=x;by=y}}
+ if(best<40)return null;
+ const rp=Math.round(aw*.2),x0=Math.max(0,bx-rp),x1=Math.min(aw-1,bx+rp),y0=Math.max(0,by-rp),y1=Math.min(ah-1,by+rp),thr=best*.4;
+ let sx=0,sy=0,sum=0,n=0,mnx=aw,mxx=0,mny=ah,mxy=0;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=(y*aw+x)*4,v=score(i);if(v>=thr){sx+=x*v;sy+=y*v;sum+=v;n++;if(x<mnx)mnx=x;if(x>mxx)mxx=x;if(y<mny)mny=y;if(y>mxy)mxy=y}}
+ if(n<2)return null;
+ const sz=Math.max((mxy-mny+1)/ah,(mxx-mnx+1)/aw*media.w/media.h);
+ return {x:(sx/sum+.5)/aw,y:(sy/sum+.5)/ah,size:Math.min(.5,Math.max(.06,sz*1.2)),wd:Math.max(.03,(mxx-mnx+1)/aw*media.w/media.h),best}}
+function liveTrack(){
+ let r=null;
+ if(lock.manual){r=detect({x:anchor.x,y:anchor.y,r:.14});if(r&&r.best<lock.ref*.6)r=null;if(r)lock.miss=0;else if(++lock.miss>30){lock.manual=false;lock.miss=0}}
+ if(!lock.manual)r=detectBlue();
+ lock.conf+=((r?1:0)-lock.conf)*.3;lock.present=lock.conf>.5;
+ if(r){const k=lock.conf<.35?1:.35;anchor.x+=(r.x-anchor.x)*k;anchor.y+=(r.y-anchor.y)*k;anchor.size+=(r.size-anchor.size)*(lock.conf<.35?1:.2);{const w0=lock.conf<.35?r.wd:anchor.wd||r.wd;anchor.wd=w0+(r.wd-w0)*.2}view.x+=(anchor.x-view.x)*.04;view.y+=(anchor.y-view.y)*.04}}
+function manualLock(u,v){const r=detect({x:u,y:v,r:.1});anchor={x:r?r.x:u,y:r?r.y:v,size:r?r.size:anchor.size,wd:r?r.wd:anchor.wd};lock.manual=true;lock.miss=0;lock.ref=r?r.best:0;lock.conf=1;lock.present=true;buzz(12)}
+function hud(G){if(pres<.05)return;const s=Math.max(26,G.sz*.62),sx=Math.max(22,G.rx*.85),x=G.cx,y=G.cy,c=10;
+ g.globalAlpha=pres;g.strokeStyle='#f0b545';g.lineWidth=1.5;g.beginPath();
+ [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b])=>{const px=x+a*sx,py=y+b*s;g.moveTo(px,py-b*c);g.lineTo(px,py);g.lineTo(px-a*c,py)});g.stroke();
+ g.font='500 10px ui-monospace,Menlo,monospace';g.fillStyle='#f0b545';g.textAlign='left';
+ g.fillText(cur&&!fwMode()?`FLAME LOCKED \u00B7 ${cur.sym}${cur.ch}`:'FLAME LOCKED',x-sx,y-s-6<12?y+s+14:y-s-6);g.globalAlpha=1}
+async function startLive(){
+ torchErr('');
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.className='vh';v.srcObject=st;document.body.appendChild(v);
+  await v.play().catch(()=>{});
+  await new Promise(r=>{if(v.videoWidth)r();else{v.addEventListener('loadedmetadata',r,{once:true});setTimeout(r,2500)}});
+  useMedia({kind:'live',src:v,w:v.videoWidth||1280,h:v.videoHeight||720,stream:st});
+ }catch(e){torchErr(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'The camera was blocked. Allow camera access for this page, or use a photo instead.':'No camera could be started here. Use a photo instead.')}}
+function dropMedia(){if(media){try{if(media.kind==='video'){media.src.pause();media.src.remove();URL.revokeObjectURL(media.url)}else if(media.kind==='live'){media.stream.getTracks().forEach(t=>t.stop());media.src.srcObject=null;media.src.remove()}}catch(e){}}media=null}
+function useMedia(m){dropMedia();RK.length=0;ST.length=0;media=m;lock.manual=false;lock.conf=0;lock.present=false;lock.miss=0;aiNote='';
+ if(m.kind==='live'){anchor={x:.5,y:.5,size:.2};view={x:.5,y:.5};closeSheet('torch');cur=null;step='pick';render();toast('Camera on');return}
+ anchor=detect(null)||{x:.5,y:.5,size:.2};view={x:anchor.x,y:anchor.y};closeSheet('torch');cur=null;step='calib';render()}
+const torchErr=t=>{$('#torchMsg').textContent=t};
+function loadPhoto(f){const url=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const k=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);useMedia({kind:'photo',src:c,w:c.width,h:c.height})};
+ im.onerror=()=>{URL.revokeObjectURL(url);torchErr('That photo did not open. Try again, or use the built-in burner.')};im.src=url}
+function loadClip(f){const url=URL.createObjectURL(f),v=document.createElement('video');let ok=false;
+ v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';v.className='vh';document.body.appendChild(v);
+ v.addEventListener('loadeddata',()=>{if(ok)return;ok=true;v.play().catch(()=>{});useMedia({kind:'video',src:v,w:v.videoWidth||720,h:v.videoHeight||1280,url})});
+ v.addEventListener('error',()=>{if(ok)return;v.remove();URL.revokeObjectURL(url);torchErr('That clip did not open. Try a photo instead, or use the built-in burner.')});
+ v.src=url;v.load()}
+$('#photoIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f){torchErr('');loadPhoto(f)}});
+$('#clipIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f){torchErr('');loadClip(f)}});
+document.querySelectorAll('label.btn').forEach(l=>l.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();document.getElementById(l.htmlFor).click()}}));
+
+/* ---------- frame loop ---------- */
+let last=0,fn=0,wireK=0,hbLast=-1,heating=false,pres=1,hapT=null;
+function heatOn(){roar(1);buzz(30);if(heat<.3&&cur){crackle(10,.5,.18);sparks(geom(),cur.rgb,18)}clearInterval(hapT);hapT=setInterval(()=>buzz(22),150)}
+function heatOff(){clearInterval(hapT);hapT=null;roar(step==='spectro'?.3:0)}
+function frame(ts){
+ requestAnimationFrame(frame);const dt=Math.min(.05,Math.max(0,(ts-last)/1000));last=ts;if(sheetOpen||W<2)return;fn++;
+ const fw=fwMode(),live=isLive(),el=cur&&!fw?cur.rgb:BLUE;
+ if(live){const v=media.src;if(v.videoWidth&&(v.videoWidth!==media.w||v.videoHeight!==media.h)){media.w=v.videoWidth;media.h=v.videoHeight}if(fn%2===0)liveTrack()}
+ else if(media&&media.kind==='video'&&step!=='calib'&&fn%3===0)track();
+ pres+=((live?(lock.present?1:0):1)-pres)*Math.min(1,dt*6);
+ const want=step==='heat'&&!!cur&&!fw&&(holding||(live&&lock.present));
+ if(want!==heating){heating=want;if(want)heatOn();else heatOff()}
+ const target=!cur||fw?0:step==='spectro'?1:heating?1:0;
+ heat+=(target-heat)*Math.min(1,dt*(target>heat?2.6:.8));const m=cur&&!fw?heat*(media?pres:1):0;
+ if(step==='heat'&&!fw&&!heated&&heat>.85){heated=true;enableChips();buzz(40);tone(880,.12,.1)}
+ g.setTransform(DPR,0,0,DPR,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';
+ const G=geom();
+ if(media){g.fillStyle='#000';g.fillRect(0,0,W,H);drawMedia();if(fw){g.fillStyle='rgba(3,4,12,.6)';g.fillRect(0,0,W,H)}}
+ else if(fw)drawSky();else drawLab(G,el,m);
+ if(!fw){if(media)tint(G,el,m);glow(G,el,m);drawFlame(G,dt,el,m);
+  if(cur&&step!=='calib'&&(!live||pres>.3)){wireK=Math.min(1,wireK+dt*3.5);drawWire(G,m,wireK)}
+  if(heating&&Math.random()<dt*14)sparks(G,el,1);drawSparks(dt);
+  if(live)hud(G)}
+ if(fw&&step!=='fuse'){autoFw-=dt;if(autoFw<=0){launch(false);autoFw=2.3+Math.random()*1.2}}
+ drawFireworks(dt);
+ if(step==='calib'){g.strokeStyle='#f0b545';g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.arc(G.cx,G.cy,Math.max(24,G.sz*.55)+Math.sin(ts/250)*2,0,6.2832);g.stroke();g.setLineDash([])}
+ const hb=Math.round(heat*100);if(hb!==hbLast){hbLast=hb;hbar.style.width=hb+'%'}
+ if(step==='heat'&&!fw)setPill(live?(heating?(heat<.85?'Heating the sample\u2026':'There it is. Name that colour below.'):(heated?'Bring the flame back for another look':'Bring the torch flame into view')):(holding?(heat<.85?'Keep holding\u2026':'There it is. Name that colour below.'):(heated?'Hold again for another look':'Press and hold the flame')));
+ else if(live&&step==='pick')setPill(lock.present?'Flame locked. Pick a sample.':'Looking for your flame. Tap it on screen to mark it.')}
+
+/* ---------- heating by touch ---------- */
+function startHeat(){holding=true;if(media&&media.kind==='video')media.src.play().catch(()=>{})}
+function stopHeat(){holding=false;if(heating){heating=false;heatOff()}}
+function stageDown(e){
+ if(step==='calib'&&media&&e){const r=stage.getBoundingClientRect(),t=xform(),u=(e.clientX-r.left-t.ox)/t.dw,v=(e.clientY-r.top-t.oy)/t.dh,d=detect({x:u,y:v,r:.12});
+  anchor=d||{x:u,y:v,size:anchor.size};buzz(12);return}
+ if(fwMode()&&(step==='fuse'||step==='heat')){doLaunch();return}
+ if(isLive()&&e){const r=stage.getBoundingClientRect(),t=xform();manualLock((e.clientX-r.left-t.ox)/t.dw,(e.clientY-r.top-t.oy)/t.dh)}
+ if(step==='heat'&&cur){startHeat();return}
+ if(step==='pick'&&!isLive())setPill('Pick a sample below first')}
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('.aibtn'))return;audio();try{stage.setPointerCapture(e.pointerId)}catch(_){}stageDown(e);e.preventDefault()});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>stage.addEventListener(n,()=>{holding=false}));
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+stage.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();audio();stageDown(null)}});
+stage.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')holding=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHeat()});
+function enableChips(){const o=$('#opts');if(!o)return;o.classList.remove('off');o.querySelectorAll('button').forEach(b=>b.disabled=false)}
+function doLaunch(){audio();launch(true);if(step==='fuse')setTimeout(()=>{if(step==='fuse'&&cur&&cur.id==='fw'){heated=true;step='heat';render()}},1700)}
+
+/* ---------- panel ---------- */
+function specSVG(lines){const w=360,h=44;let s=`<svg class="spk" viewBox="0 0 ${w} ${h+15}" role="img" aria-label="Line spectrum with lines at ${lines.map(l=>Math.round(l[0])).join(', ')} nanometres"><rect width="${w}" height="${h}" fill="#000"/>`;
+ for(const l of lines){const x=lx(l[0],w);s+=`<rect x="${(x-1.4).toFixed(1)}" width="2.8" height="${h}" fill="rgb(${wl(l[0])})" opacity="${(.5+.5*l[1]).toFixed(2)}"/>`}
+ for(let t=400;t<=750;t+=50){const x=lx(t,w).toFixed(1);s+=`<rect x="${x}" y="${h}" width="1" height="${t%100?3:5}" fill="#a3aecb"/>`;if(t%100===0)s+=`<text x="${x}" y="${h+14}" font-size="9" fill="#a3aecb" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${t}</text>`}
+ return s+'</svg>'}
+function render(){
+ const p=$('#panel'),s=cur;let h='';
+ if(step==='pick'){
+  const n=S.filter(x=>done(x.id)).length,nxt=S.find(x=>!done(x.id));
+  let lead='Pick a salt. Burn it in the flame, name the colour, then measure its light with the spectroscope.';
+  if(save.solved)lead='Solved. Everything for the worksheet is in your notebook. You can test any sample again.';
+  else if(done('fw')&&knownsDone())lead='All seven are measured. Now work out which metal is inside the firework.';
+  else if(done('fw'))lead='The firework is measured. Test the rest of the salts so you have spectra to compare it with.';
+  else if(knownsDone())lead='Six salts done. Now test the mystery sample, the red firework.';
+  else if(n>0)lead='Saved. Pick the next sample.';
+  h+=`<p class="step">Samples · ${n} of 7 recorded</p><p class="lead">${lead}</p><div class="rack">`;
+  for(const x of S)h+=`<button class="vial${done(x.id)?' done':''}${nxt&&nxt.id===x.id?' next':''}${x.id==='fw'?' mystery':''}" data-s="${x.id}" aria-label="${x.name}${done(x.id)?', recorded':''}"><b>${x.sym}${x.ch}</b><small>${x.name}</small></button>`;
+  h+=`<button class="vial torch" data-act="torch">${ICON.cam}<small>${media?'Change flame':liveOK?'Live camera':'Real torch'}</small></button></div>`;
+  if(save.solved)h+='<div class="row"><button class="cta" data-act="book">Open my notebook</button></div>';
+  else if(done('fw')&&knownsDone())h+='<div class="row"><button class="cta" data-act="match">Find the match</button><button class="ghost" data-act="book">Notebook</button></div>';
+  else h+='<div class="row"><button class="ghost" data-act="book">Open my notebook</button></div>';
+  setPill(isLive()?'Looking for your flame\u2026':media?'Your flame is ready. Pick a sample.':'Pick a sample below');
+ }else if(step==='heat'){
+  const fw=s.id==='fw';
+  h+=`<p class="step">${fw?'Mystery sample':`${s.name} (${s.sym}${s.ch})`} · flame test</p>`;
+  h+=fw?'<p class="lead">Watch the burst, then name its colour.</p>':`<p class="lead"><b>${s.salt}</b> is on the wire loop. ${isLive()?'Bring the torch flame into view to heat it':'Press and hold the flame to heat it'}, then name the colour you see.</p>`;
+  h+=`<div class="chips${heated?'':' off'}" id="opts">`+OPT.map(o=>`<button class="chip" data-c="${o[0]}"${heated?'':' disabled'}><i style="background:rgb(${o[2]})"></i>${o[1]}</button>`).join('')+'</div><p class="msg" id="msg" role="status"></p>';
+  h+=`<div class="row">${fw?'<button class="ghost" data-act="launch">Launch another</button>':''}<button class="ghost" data-act="back">Back to samples</button></div>`;
+  if(fw)setPill('Tap the sky to launch again');
+ }else if(step==='fuse'){
+  h+='<p class="step">Mystery sample · red firework</p><p class="lead">Nobody has told you which metal salt is packed inside. Launch it and watch the colour of the burst.</p><div class="row"><button class="cta" data-act="launch">Light the fuse</button><button class="ghost" data-act="back">Back to samples</button></div>';
+  setPill('Light the fuse below');
+ }else if(step==='spectro'){
+  h+=`<p class="step">${s.id==='fw'?'Mystery sample':s.name} · spectroscope</p><p class="lead">Colour saved to Table 1: <b>${optLabel(save.res[s.id].c)}</b>. The spectroscope splits that light apart. Sweep your finger across the band to find every bright line.</p>`;
+  h+='<canvas class="spec" id="spec" role="img" aria-label="Spectroscope band"></canvas><div class="read"><span id="rd">Sweep to scan</span><span id="cnt"></span></div><ul class="lines" id="found" aria-label="Lines found"></ul><p class="fact" id="fact" role="status"></p>';
+  h+='<div class="row"><button class="cta" data-act="saveSpec" id="saveSpec" disabled>Save to Table 2</button><button class="ghost" data-act="auto" id="autoBtn">Scan for me</button><button class="ghost" data-act="back">Back</button></div>';
+  setPill(s.id==='fw'?'Burst light is going into the spectroscope':'Flame light is going into the spectroscope');
+ }else if(step==='match'){
+  h+='<p class="step">Solve it · match the fingerprint</p><p class="lead">The top band is the firework. Swipe the samples underneath until every line agrees.</p>';
+  h+=`<div class="cap"><b>Red firework</b><span>nm</span></div>${specSVG(SR)}`;
+  h+='<div class="scroller" id="scr" tabindex="0" aria-label="Sample spectra. Swipe or use the arrow keys.">'+KNOWN.map(x=>`<div class="card"><div class="cap"><b>${x.name} (${x.sym}${x.ch})</b><span>flame: ${optLabel(save.res[x.id].c).toLowerCase()}</span></div>${specSVG(x.lines)}</div>`).join('')+'</div>';
+  h+='<p class="msg" id="msg" role="status"></p><div class="row"><button class="ghost" data-act="prev" aria-label="Previous sample">‹</button><button class="cta" data-act="choose">This one matches</button><button class="ghost" data-act="next" aria-label="Next sample">›</button></div>';
+  setPill('Compare the fingerprints below');
+ }else if(step==='solved'){
+  h+='<p class="step">Case closed</p><h2>Strontium makes fireworks red</h2><p class="lead">Every line in the firework’s spectrum sits at the same wavelength as one of strontium’s. Lithium burns red too, but it has one strong red line, so the flame colour alone could not settle it.</p><div class="row"><button class="cta" data-act="book">Open my notebook</button><button class="ghost" data-act="back">Back to the bench</button></div>';
+  setPill('The firework is strontium');
+ }else if(step==='calib'){
+  h+='<p class="step">Real flame · line it up</p><p class="lead">Tap the brightest part of your flame in the picture so the ring sits on it.</p><p class="fact" id="aiNote" role="status"></p><div class="row"><button class="cta" data-act="calOk">That’s my flame</button>'+(sample?'<button class="ghost" data-act="aiFind" id="aiFindBtn">Ask AI to find it</button>':'')+'<button class="ghost" data-act="torch">Retake</button><button class="ghost" data-act="builtin">Built-in burner</button></div>';
+  setPill('Tap your flame');
+ }
+ p.innerHTML=h;p.scrollTop=0;
+ hbWrap.hidden=!(step==='heat'&&s&&s.id!=='fw');
+ roar(step==='spectro'?.3:0);
+ if(step==='spectro')initSpec();
+ if(step==='match')initMatch();
+ if(step==='calib'){const n=$('#aiNote');if(n)n.textContent=aiNote}
+}
+
+/* ---------- spectroscope ---------- */
+let sc=null,sg=null,sw=0,sh=0,cursor=-1,prevX=null,scanning=false,autoRun=false;
+function initSpec(){
+ sc=$('#spec');const r=sc.getBoundingClientRect();sw=Math.max(10,r.width);sh=Math.max(10,r.height);sc.width=Math.round(sw*DPR);sc.height=Math.round(sh*DPR);sg=sc.getContext('2d');
+ found=new Set();cursor=-1;prevX=null;scanning=false;autoRun=false;
+ const at=e=>{const b=sc.getBoundingClientRect();scanTo(Math.max(0,Math.min(sw,e.clientX-b.left)))};
+ sc.addEventListener('pointerdown',e=>{audio();scanning=true;prevX=null;try{sc.setPointerCapture(e.pointerId)}catch(_){}at(e);e.preventDefault()});
+ sc.addEventListener('pointermove',e=>{if(scanning)at(e)});
+ ['pointerup','pointercancel'].forEach(n=>sc.addEventListener(n,()=>{scanning=false;prevX=null}));
+ drawSpec();listFound()}
+function scanTo(x){
+ if(!cur||!sg)return;const a=prevX==null?x:prevX,lo=Math.min(a,x)-4,hi=Math.max(a,x)+4;let hit=false;
+ cur.lines.forEach((l,i)=>{const px=lx(l[0],sw);if(px>=lo&&px<=hi&&!found.has(i)){found.add(i);hit=true;tone(pitch(l[0]),.28,.15,'triangle');buzz(18)}});
+ prevX=x;cursor=x;const rd=$('#rd');if(rd)rd.textContent=Math.round(L0+x/sw*(L1-L0))+' nm';
+ if(hit){listFound();if(found.size===cur.lines.length)allFound()}drawSpec()}
+function drawSpec(){
+ if(!sg||!cur)return;sg.setTransform(DPR,0,0,DPR,0,0);sg.clearRect(0,0,sw,sh);const bh=sh-20;sg.fillStyle='#000';sg.fillRect(0,0,sw,bh);
+ for(let x=0;x<sw;x+=2){sg.fillStyle=`rgba(${wl(L0+x/sw*(L1-L0))},.6)`;sg.fillRect(x,bh,2,3)}
+ sg.globalCompositeOperation='lighter';
+ cur.lines.forEach((l,i)=>{const x=lx(l[0],sw),c=wl(l[0]),a=(found.has(i)?1:.5)*(.45+.55*l[1]);sg.fillStyle=`rgba(${c},${a*.25})`;sg.fillRect(x-4,0,8,bh);sg.fillStyle=`rgba(${c},${a})`;sg.fillRect(x-1.25,0,2.5,bh)});
+ sg.globalCompositeOperation='source-over';sg.fillStyle='#a3aecb';sg.font='10px ui-monospace,Menlo,monospace';sg.textAlign='center';
+ for(let t=400;t<=750;t+=50){const x=lx(t,sw);sg.fillRect(x,bh+3,1,t%100?3:5);if(t%100===0)sg.fillText(t,x,sh-1)}
+ if(cursor>=0){sg.fillStyle='rgba(240,181,69,.95)';sg.fillRect(cursor-.5,0,1,bh+3)}}
+function listFound(){const ul=$('#found'),cnt=$('#cnt');if(!ul||!cur)return;
+ ul.innerHTML=cur.lines.map((l,i)=>found.has(i)?`<li><i style="background:rgb(${wl(l[0])})"></i>${lineLabel(l)}</li>`:'').join('');
+ cnt.textContent=`${found.size} of ${cur.lines.length} line${cur.lines.length>1?'s':''}`}
+function playLines(){cur.lines.forEach((l,i)=>tone(pitch(l[0]),.5,.11,'triangle',i*.1))}
+function allFound(){const b=$('#saveSpec'),a=$('#autoBtn'),f=$('#fact');if(b)b.disabled=false;if(a){a.textContent='Hear the pattern';a.dataset.act='play'}if(f)f.textContent=cur.fact;setTimeout(playLines,250);buzz([20,40,30])}
+function autoScan(){if(autoRun||!sg)return;autoRun=true;prevX=null;const t0=performance.now(),own=sc;
+ const tick=now=>{if(sc!==own||step!=='spectro'){autoRun=false;return}const k=Math.min(1,(now-t0)/2200);scanTo(k*sw);if(k<1)requestAnimationFrame(tick);else{autoRun=false;prevX=null}};requestAnimationFrame(tick)}
+
+/* ---------- match ---------- */
+function initMatch(){const el=$('#scr');if(!el)return;
+ const go=i=>{matchIdx=Math.max(0,Math.min(KNOWN.length-1,i));el.scrollTo({left:matchIdx*el.clientWidth,behavior:'smooth'})};
+ el.scrollLeft=matchIdx*el.clientWidth;let lastI=matchIdx;
+ el.addEventListener('scroll',()=>{const i=Math.round(el.scrollLeft/Math.max(1,el.clientWidth));if(i!==lastI){lastI=i;matchIdx=i;buzz(10);tone(660,.04,.06);const m=$('#msg');if(m)m.textContent=''}},{passive:true});
+ el.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){go(matchIdx+1);e.preventDefault()}if(e.key==='ArrowLeft'){go(matchIdx-1);e.preventDefault()}});
+ matchGo=go}
+function celebrate(){chime();launch(true);for(let i=1;i<5;i++)setTimeout(()=>launch(false),i*450)}
+
+/* ---------- notebook ---------- */
+let atomApi=null;
+function buildBook(){
+ let h='<div><h3>Table 1 · Flame test</h3><table><thead><tr><th>Metal ion</th><th>Flame colour</th></tr></thead><tbody>';
+ S.forEach((s,i)=>{const r=save.res[s.id];h+=`<tr><td>${rowName(s,i)}</td>${r&&r.c?`<td class="v">${optLabel(r.c)}</td>`:'<td class="none">Not tested yet</td>'}</tr>`});
+ h+='</tbody></table></div><div><h3>Table 2 · Bright line spectra</h3><p class="note">On the worksheet, draw one line at each wavelength listed. The scale is in nanometres.</p><div class="t2">';
+ S.forEach((s,i)=>{const r=save.res[s.id];h+=`<div class="item"><b>${rowName(s,i)}</b>${r&&r.s?specSVG(s.lines)+`<span class="nm">${s.lines.map(l=>Math.round(l[0])).join(' · ')} nm</span>`:'<span class="nm">Not measured yet</span>'}</div>`});
+ h+='</div></div>';
+ if(save.solved)h+='<p class="result"><b>Result.</b> The firework’s lines match strontium at every wavelength. Lithium also burned red, but its spectrum did not match.</p>';
+ h+='<div class="atom"><h3>Why a flame has a colour</h3><canvas id="atom" role="img" aria-label="An atom with one electron that jumps to a higher level when heated and gives off light when it falls back"></canvas><div class="row"><button class="cta" data-act="heatE">Add heat to the atom</button></div><p class="note">Watch where the electron goes when it takes in energy, and what leaves the atom when it drops back down.</p></div>';
+ h+='<div class="think"><h3>Think it through</h3>'
+  +'<details><summary>Hypothesis</summary><p>Write this before you look at your results. If the red firework contains a certain metal, then its flame colour and line spectrum will match that metal’s, because every element gives off its own set of wavelengths.</p></details>'
+  +'<details><summary>Analysis</summary><p>Two samples burned red. Find them in Table 1. Then compare each one’s lines in Table 2 with the firework’s. Name the metal and give both pieces of evidence.</p></details>'
+  +'<details><summary>Question 1 · how the colours are made</summary><p>Run the atom above a few times. Use these three terms in your answer: ground state, excited state, light.</p></details>'
+  +'<details><summary>Question 2 · street lights</summary><p>Look down Table 1 for the flame that glows like a yellow-orange street light. That element, as a gas, is inside the lamp.</p></details>'
+  +'<details><summary>Question 3 · fingerprints</summary><p>Compare the rows of Table 2. Do two different elements ever show the same pattern of lines? Think about what that lets a scientist do with an unknown sample.</p></details></div>';
+ h+='<div class="row"><button class="ghost" data-act="copy">Copy my data</button><button class="ghost" data-act="reset" id="resetBtn">Start over</button></div>';
+ $('#bookBody').innerHTML=h;atomApi=makeAtom()}
+function copyText(){let t='Table 1: Flame test\n';
+ S.forEach((s,i)=>{const r=save.res[s.id]||{};t+=`${rowName(s,i)}: ${r.c?optLabel(r.c):'not tested'}\n`});
+ t+='\nTable 2: Bright line spectra (nm)\n';
+ S.forEach((s,i)=>{const r=save.res[s.id]||{};t+=`${rowName(s,i)}: ${r.s?s.lines.map(l=>Math.round(l[0])).join(', '):'not measured'}\n`});
+ if(save.solved)t+='\nResult: the firework matches strontium.\n';return t}
+function makeAtom(){
+ const c=$('#atom');if(!c)return null;const x=c.getContext('2d'),w=Math.max(200,c.clientWidth),h=150;c.width=Math.round(w*DPR);c.height=Math.round(h*DPR);
+ const cx=Math.min(w*.3,100),cy=h/2,R=[20,40,60],LAM=[671,606,589,522,461,404];let phase='idle',t0=0,ang=-.6,lam=671,raf=0;
+ function draw(now){
+  x.setTransform(DPR,0,0,DPR,0,0);x.clearRect(0,0,w,h);x.lineWidth=1;x.strokeStyle='#2d3a66';R.forEach(r=>{x.beginPath();x.arc(cx,cy,r,0,6.2832);x.stroke()});
+  x.fillStyle='#f0b545';x.beginPath();x.arc(cx,cy,7,0,6.2832);x.fill();
+  const el=(now-t0)/1000;let r=R[0],label='Ground state';
+  if(phase==='up'){const k=Math.min(1,el/.35);r=R[0]+(R[2]-R[0])*k;label='Taking in energy';if(k>=1){phase='hi';t0=now}}
+  else if(phase==='hi'){r=R[2];label='Excited state';if(el>.9){phase='down';t0=now}}
+  else if(phase==='down'){const k=Math.min(1,el/.25);r=R[2]+(R[0]-R[2])*k;label='Falling back';if(k>=1){phase='emit';t0=now;tone(pitch(lam),.45,.15,'triangle');buzz(30)}}
+  else if(phase==='emit'){label=`Light out · ${lam} nm`;const k=Math.min(1,el/1.1),px=cx+R[0]+46+k*(w-cx-R[0]-60);
+   x.strokeStyle=`rgb(${wl(lam)})`;x.lineWidth=2.5;x.beginPath();for(let i=0;i<=40;i++){const xx=px-40+i,yy=cy+Math.sin(i/40*Math.PI*5)*7*Math.sin(i/40*Math.PI);i?x.lineTo(xx,yy):x.moveTo(xx,yy)}x.stroke();if(k>=1)phase='idle'}
+  if(phase!=='idle')ang+=phase==='hi'?.09:.05;
+  x.fillStyle='#eef2fb';x.beginPath();x.arc(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r,4.5,0,6.2832);x.fill();
+  x.fillStyle='#a3aecb';x.font='12px ui-monospace,Menlo,monospace';x.textAlign='left';x.fillText(label,cx+R[2]+14,24);
+  raf=phase!=='idle'?requestAnimationFrame(draw):0}
+ draw(performance.now());
+ return {heat(){if(phase!=='idle')return;lam=LAM[Math.floor(Math.random()*LAM.length)];phase='up';t0=performance.now();tone(90,.3,.12,'sawtooth');buzz(15);if(!raf)raf=requestAnimationFrame(draw)}}}
+
+/* ---------- sheets, toast, sound toggle ---------- */
+const toastEl=$('#toast');let toastT=0;
+function toast(t){toastEl.textContent=t;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),1700)}
+function openSheet(id){stopHeat();$('#'+id).hidden=false;sheetOpen=true;roar(0);const b=$('#'+id+' header button');if(b)b.focus()}
+function closeSheet(id){$('#'+id).hidden=true;sheetOpen=['book','torch','ai'].some(i=>!$('#'+i).hidden);if(!sheetOpen)roar(step==='spectro'?.3:0)}
+const snd=$('#snd');
+function paintSnd(){snd.innerHTML=save.muted?ICON.off:ICON.on;snd.setAttribute('aria-pressed',String(!save.muted));snd.setAttribute('aria-label',save.muted?'Sound off':'Sound on')}
+snd.addEventListener('click',()=>{save.muted=!save.muted;persist();audio();if(master)master.gain.value=save.muted?0:1;paintSnd();if(!save.muted)tone(660,.1,.12)});
+paintSnd();
+
+/* ---------- AI lab partner (only where Claude offers it) ---------- */
+const aiBtn=$('#aiBtn'),aiLog=$('#aiLog'),aiIn=$('#aiIn'),aiMic=$('#aiMic'),aiVoice=$('#aiVoice'),aiSend=$('#aiSend'),ASK=aiIn.placeholder;
+function bubble(role,text){const d=document.createElement('div');d.className='bub '+role;d.textContent=text;aiLog.appendChild(d);aiLog.scrollTop=aiLog.scrollHeight;return d}
+function aiContext(){
+ const rows=S.map((s,i)=>{const r=save.res[s.id]||{};return `${rowName(s,i)}: flame colour ${r.c?optLabel(r.c):'not tested yet'}; lines ${r.s?s.lines.map(l=>Math.round(l[0])).join(', ')+' nm':'not measured yet'}`}).join('\n');
+ const now=step==='pick'?'choosing the next sample':step==='heat'?`flame-testing ${cur.id==='fw'?'the red firework':cur.salt}`:step==='spectro'?`measuring the line spectrum of ${cur.id==='fw'?'the red firework':cur.name}`:step==='match'?'comparing the firework spectrum with her six samples':step==='solved'?'looking at her finished result':step==='fuse'?'about to launch the red firework':'lining up a photo of a real torch flame';
+ return `You are the lab partner inside a virtual flame test and spectroscopy lab used by a high-school chemistry student. Her worksheet asks which metal ion makes fireworks red. She flame-tests six chloride salts (Li+, Cu+, Cu2+, K+, Na+, Sr2+) and a red firework, records each flame colour in Table 1 and each bright-line spectrum in Table 2, then matches the firework's spectrum to one metal. The worksheet also asks for a hypothesis in the form If, then, because; an analysis that names the metal and justifies it; and three questions: (1) how flame colours are produced in terms of electrons and energy states, (2) which gaseous element is in yellow-orange street lights, (3) why spectral lines are called fingerprints of atoms.
+
+Her notebook so far:
+${rows}
+Firework matched yet: ${save.solved?'yes, strontium':'no'}
+Right now she is ${now}.
+
+How to answer: plain text only with no markdown, two to five short sentences, warm and direct, accurate chemistry. Explain ideas clearly and help her put answers in her own words. If she shares an answer, say what is right, what is missing and how to tighten it. Do not give away results for samples she has not tested yet; nudge her to test them. If she asks about something unrelated to the lab, steer back in one sentence.`}
+async function ask(q){
+ q=(q||'').trim();if(!q||aiBusy||!sample)return;aiBusy=true;aiSend.disabled=true;aiIn.value='';
+ bubble('me',q);const b=bubble('ai','Thinking…');b.classList.add('wait');
+ const msgs=[{role:'user',content:aiContext()},{role:'assistant',content:'Understood. I am ready for her question.'},...aiHist.slice(-10),{role:'user',content:q}];
+ try{
+  const out=await sample(msgs,{cache:false,onText:({text})=>{if(text){b.classList.remove('wait');b.textContent=text;aiLog.scrollTop=aiLog.scrollHeight}}});
+  const text=((out&&out.text)||'').trim()||'I did not catch that. Try asking another way.';b.classList.remove('wait');b.textContent=text;
+  aiHist.push({role:'user',content:q},{role:'assistant',content:text});
+  if(voiceOn&&tts)tts.speak(text.slice(0,1900)).catch(()=>{});
+ }catch(e){b.classList.remove('wait');b.classList.add('err');
+  if(e&&e.code==='not_granted'){b.textContent='The AI partner is turned off for this page.';sample=null;aiBtn.hidden=true}
+  else b.textContent=e&&e.code==='rate_limited'?'The AI is busy right now. Wait a minute and ask again.':'The AI could not answer just now. Try again.'}
+ finally{aiBusy=false;aiSend.disabled=false;aiLog.scrollTop=aiLog.scrollHeight}}
+$('#aiForm').addEventListener('submit',e=>e.preventDefault());aiSend.addEventListener('click',()=>ask(aiIn.value));
+aiIn.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(aiIn.value)}});
+$('#aiQuick').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.q)ask(t.dataset.q);else if(t.dataset.fill){aiIn.value=t.dataset.fill;aiIn.focus()}});
+function paintVoice(){aiVoice.innerHTML=voiceOn?ICON.on:ICON.off;aiVoice.setAttribute('aria-pressed',String(voiceOn))}
+aiVoice.addEventListener('click',()=>{voiceOn=!voiceOn;paintVoice();if(!tts)return;if(!voiceOn){try{tts.stop()}catch(e){}return}const l=aiHist[aiHist.length-1];if(l&&l.role==='assistant')tts.speak(l.content.slice(0,1900)).catch(()=>{})});
+aiMic.addEventListener('click',()=>{if(!dict)return;if(dictOn){Promise.resolve(dict.stop()).catch(()=>{});return}
+ dict.start().catch(e=>{if(e&&e.code==='not_granted')aiMic.hidden=true})});
+async function aiFind(){
+ if(!sample||!media||isLive())return;
+ const note=t=>{aiNote=t;const e=$('#aiNote');if(e)e.textContent=t},b=$('#aiFindBtn');
+ if(b){b.disabled=true;b.textContent='AI is looking…'}
+ try{
+  const lim=await sample.limits();if(!lim||!lim.images){note('The AI cannot look at pictures here. Tap the flame yourself.');return}
+  const k=Math.min(1,768/Math.max(media.w,media.h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(media.w*k));c.height=Math.max(1,Math.round(media.h*k));c.getContext('2d').drawImage(media.src,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+  const out=await sample.json('This photo was taken for a school flame test lab. Find the torch or burner flame in it. Reply with only JSON in this shape: {"found": true or false, "x": number, "y": number, "size": number, "note": string}. x and y are the centre of the flame as fractions of the image width and height measured from the top-left corner, between 0 and 1. size is the height of the flame as a fraction of the image height. note is one short friendly sentence for a student saying what flame you see, or what you see instead if there is no flame.',{images:[blob],modelTier:'quick',cache:false});
+  const num=v=>typeof v==='number'&&isFinite(v);
+  if(out&&out.found===true&&num(out.x)&&num(out.y)){const u=Math.min(1,Math.max(0,out.x)),v=Math.min(1,Math.max(0,out.y)),d=detect({x:u,y:v,r:.1});
+   anchor={x:d?d.x:u,y:d?d.y:v,size:Math.min(.5,Math.max(.08,num(out.size)?out.size:d?d.size:.2)),wd:d?d.wd:undefined};view={x:anchor.x,y:anchor.y};buzz(15);tone(784,.15,.12,'triangle')}
+  note(out&&typeof out.note==='string'&&out.note?'AI: '+out.note.slice(0,220):out&&out.found===true?'AI: found your flame.':'AI: I could not see a flame. Tap it yourself.');
+ }catch(e){if(e&&e.code==='not_granted'){sample=null;aiBtn.hidden=true;render();return}
+  note(e&&e.code==='rate_limited'?'The AI is busy. Try again in a minute.':'The AI could not look just now. Tap the flame yourself.')}
+ finally{const bb=$('#aiFindBtn');if(bb){bb.disabled=false;bb.textContent='Ask AI to find it'}}}
+function caps(){
+ const c=window.claude;if(!c||typeof c.use!=='function')return false;
+ const use=n=>{try{return Promise.resolve(c.use(n)).catch(()=>null)}catch(e){return Promise.resolve(null)}};
+ use('sample').then(s=>{if(typeof s!=='function')return;sample=s;aiBtn.hidden=false;if(step==='calib')render()});
+ use('tts').then(t=>{if(!t||typeof t.speak!=='function')return;tts=t;aiVoice.hidden=false;paintVoice()});
+ use('dictation').then(d=>{if(!d||typeof d.start!=='function')return;dict=d;aiMic.hidden=false;
+  d.onState(({state})=>{dictOn=state==='listening';aiMic.classList.toggle('live',dictOn);aiMic.setAttribute('aria-pressed',String(dictOn));if(!dictOn)aiIn.placeholder=ASK});
+  d.onPartial(({text})=>{aiIn.placeholder=text||'Listening…'});
+  d.onFinal(({text})=>{if(text)aiIn.value=(aiIn.value?aiIn.value.trim()+' ':'')+text})});
+ return true}
+
+/* ---------- actions ---------- */
+function pick(id){cur=S.find(x=>x.id===id);heated=false;heat=0;wireK=0;P.length=0;SP.length=0;found=new Set();
+ if(id==='fw'){step='fuse';RK.length=0;ST.length=0}else step='heat';
+ buzz(12);tone(440,.08,.1);render()}
+function answer(key){
+ if(!cur||!heated)return;const m=$('#msg'),o=$('#opts');
+ if(cur.ok.includes(key)){const r=save.res[cur.id]||{};save.res[cur.id]={c:key,s:!!r.s};persist();stopHeat();buzz(25);tone(659,.15,.13,'triangle');tone(988,.25,.13,'triangle',.1);toast('Saved to Table 1');step='spectro';render()}
+ else{thunk();buzz([25,50,25]);if(o){o.classList.remove('nope');void o.offsetWidth;o.classList.add('nope')}
+  if(m)m.textContent=cur.id==='fw'?'Not quite. Launch another and watch the burst.':'Not quite. Hold the flame again and look closely.'}}
+function saveSpec(){
+ if(!cur||found.size<cur.lines.length)return;const r=save.res[cur.id]||{};save.res[cur.id]={c:r.c,s:true};persist();chime();buzz([20,40,20]);toast('Saved to Table 2');
+ if(cur.id==='fw'&&knownsDone()&&!save.solved){matchIdx=0;step='match'}else{cur=null;step='pick'}render()}
+function choose(){
+ const s=KNOWN[matchIdx],m=$('#msg');
+ if(s.id==='sr'){save.solved=true;persist();step='solved';render();celebrate();return}
+ thunk();buzz([30,50,30]);
+ if(m)m.textContent=s.id==='li'?'Close. Lithium burns red too, but count the lines. Lithium has one strong red line near 671 nm, and the firework has a whole cluster.':`${s.name}’s flame was not red, and its lines sit at different wavelengths. Keep swiping.`}
+let resetArm=0;
+const ACT={
+ back(){stopHeat();RK.length=0;ST.length=0;cur=null;step='pick';render()},
+ torch(){torchErr('');$('#liveBtn').hidden=!liveOK;const pl=$('#photoLbl');pl.className=liveOK?'ghost btn':'cta btn';pl.textContent=liveOK?'Use a photo instead':'Take a flame photo';
+  if(liveOK)$('#torchIntro').textContent='The camera stays on. The lab finds your torch flame and recolours it while it burns. If it misses, tap the flame on screen to mark it.';openSheet('torch')},
+ live(){startLive()},
+ ai(){openSheet('ai');if(!aiLog.childElementCount)bubble('ai','I am your lab partner. I can see your notebook, so ask me about a flame, a spectrum or one of the worksheet questions. My answers come from Claude and can be wrong, so check them against your own data.')},
+ closeAi(){closeSheet('ai');try{if(tts)tts.stop()}catch(e){}if(dict&&dictOn)Promise.resolve(dict.stop()).catch(()=>{})},
+ aiFind(){aiFind()},
+ closeTorch(){closeSheet('torch')},
+ builtin(){dropMedia();closeSheet('torch');cur=null;step='pick';render();toast('Built-in burner on')},
+ calOk(){view={x:anchor.x,y:anchor.y};step='pick';render();chime();toast('Flame locked in')},
+ launch(){doLaunch()},
+ saveSpec,auto(){autoScan()},play(){playLines()},
+ match(){if(!knownsDone()||!done('fw'))return;cur=S[6];matchIdx=0;RK.length=0;ST.length=0;step='match';render()},
+ prev(){if(matchGo)matchGo(matchIdx-1)},next(){if(matchGo)matchGo(matchIdx+1)},choose,
+ book(){openSheet('book');buildBook()},
+ closeBook(){closeSheet('book')},
+ heatE(){if(atomApi)atomApi.heat()},
+ copy(){const done_=()=>toast('Copied');const fail=()=>toast('Copy is not available here');try{navigator.clipboard.writeText(copyText()).then(done_,fail)}catch(e){fail()}},
+ reset(){const b=$('#resetBtn');if(Date.now()-resetArm<3000){save={res:{},solved:false,muted:save.muted};persist();cur=null;step='pick';render();buildBook();toast('Notebook cleared')}else{resetArm=Date.now();if(b){b.textContent='Tap again to erase everything';setTimeout(()=>{const c=$('#resetBtn');if(c)c.textContent='Start over'},3000)}}}
+};
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-act],[data-s],[data-c]');if(!t||t.disabled)return;audio();
+ if(t.dataset.s)pick(t.dataset.s);else if(t.dataset.c)answer(t.dataset.c);else if(ACT[t.dataset.act])ACT[t.dataset.act]()});
+
+render();requestAnimationFrame(frame);
+if(!caps())window.addEventListener('load',()=>{if(!caps())setTimeout(caps,2000)});
+})();
+</script>
+</body>
+</html>
